@@ -4,9 +4,11 @@
 
 **Find colours that use the wrong token, and fix them in a click.** A free plugin for Figma, for designers who work with base tokens and role tokens.
 
-![In Figma, a Pay button's fill uses green/600. Token linter lists it with five other findings, and one click on Apply changes the fill to action/primary without changing the colour.](docs/media/hero.gif)
+![Token linter open in Figma beside a ticket app, listing six findings, with action/primary suggested for the Pay button.](docs/media/cover.png)
 
 [Download the plugin](https://github.com/DavidCCoimbra/Figma-Token-Linter/releases/latest) and [install it](#install) in Figma.
+
+![In Figma, a Pay button's fill uses green/600. Token linter lists it with five other findings, and one click on Apply changes the fill to action/primary without changing the colour.](docs/media/hero.gif)
 
 ## Why
 
