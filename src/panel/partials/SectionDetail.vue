@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, shallowRef, useTemplateRef, watch } from 'vue'
 import type { Finding, FindingDetail } from '../../messages'
-import { countOf, FAILED_LIBRARIES_NOTE, FAILURE_REASONS, NO_MATCH_TITLE, NO_TOKENS_TITLE, PROPERTY_LABELS } from '../words'
+import { countOf, FAILED_LIBRARIES_NOTE, FAILURE_REASONS, NO_MATCH_TITLE, NO_TOKENS_TITLE, PROPERTY_LABELS, SEARCHING_TITLE } from '../words'
 import DetailMessage from './DetailMessage.vue'
 import NoMatchMessage from './NoMatchMessage.vue'
 import SuggestionList from './SuggestionList.vue'
@@ -42,17 +42,27 @@ const applyNote = computed(() => {
   return `Apply replaces it ${finding.words ? 'for these words' : 'on this layer'}.`
 })
 
-function describeAnswer({ suggestions }: FindingDetail) {
+function describeAnswer({ suggestions, gap }: FindingDetail) {
   if (suggestions.length > 0) return countOf(suggestions.length, 'suggested token')
-  if (hasFailedLibraries.value) return `${NO_MATCH_TITLE}. ${FAILED_LIBRARIES_NOTE}`
-  return hasColourTokens ? NO_MATCH_TITLE : NO_TOKENS_TITLE
+  if (!hasColourTokens && !hasFailedLibraries.value) return NO_TOKENS_TITLE
+  return [
+    NO_MATCH_TITLE,
+    ...(gap?.closest ? [`${gap.closest.name} is very close`] : []),
+    ...(hasFailedLibraries.value ? [FAILED_LIBRARIES_NOTE] : []),
+  ].join('. ')
+}
+
+function describeSearch(shown: FindingDetail | null, before: FindingDetail | null) {
+  if (!shown || shown.problem === 'deleted') return ''
+  if (shown.librarySearch === 'running') return SEARCHING_TITLE
+  const isAnswer = before?.librarySearch === 'running' && shown.findingId === before.findingId
+  return isAnswer ? describeAnswer(shown) : ''
 }
 
 watch(
   () => detail,
   (shown, before) => {
-    const isAnswer = before?.librarySearch === 'running' && shown?.findingId === before.findingId && shown.librarySearch !== 'running'
-    searchAnswer.value = isAnswer && shown.problem !== 'deleted' ? describeAnswer(shown) : ''
+    searchAnswer.value = describeSearch(shown, before)
   },
 )
 
@@ -85,7 +95,7 @@ watch(
       <DetailMessage v-if="detail?.problem === 'deleted'" title="This layer was deleted">
         It was removed after the check, so there is nothing to fix.
       </DetailMessage>
-      <DetailMessage v-else-if="detail?.librarySearch === 'running'" title="Searching libraries">
+      <DetailMessage v-else-if="detail?.librarySearch === 'running'" :title="SEARCHING_TITLE">
         No token in this file has this colour. Looking in the libraries added to it, which can take a few seconds the first time.
       </DetailMessage>
       <template v-else-if="detail?.suggestions.length === 0">

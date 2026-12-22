@@ -17,6 +17,8 @@ export const NO_MATCH_TITLE = 'No role token has this colour'
 
 export const FAILED_LIBRARIES_NOTE = "Some libraries couldn't be searched. Check again to retry."
 
+export const SEARCHING_TITLE = 'Searching libraries'
+
 export const NO_TOKENS_TITLE = 'No colour tokens to suggest'
 
 export function formatCount(count: number): string {

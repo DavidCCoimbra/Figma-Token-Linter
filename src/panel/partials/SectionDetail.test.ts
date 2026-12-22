@@ -87,8 +87,10 @@ describe('SectionDetail', () => {
   it.each<[string, Partial<FindingDetail>, boolean, string]>([
     ['one match', { suggestions: [closest] }, true, '1 suggested token'],
     ['no match', { suggestions: [], gap: { owner: null, closest: null } }, true, 'No role token has this colour'],
+    ['a close token', { suggestions: [], gap: { owner: null, closest } }, true, 'No role token has this colour. surface/notice is very close'],
     ['a failed search', { suggestions: [], librarySearch: 'failed' }, false, "No role token has this colour. Some libraries couldn't be searched. Check again to retry."],
     ['no colour tokens', { suggestions: [] }, false, 'No colour tokens to suggest'],
+    ['a deleted layer', { suggestions: [], problem: 'deleted' }, true, ''],
   ])('announces the end of a search with %s, once', async (_, answer, hasColourTokens, announced) => {
     const wrapper = mountDetail({ detail: { suggestions: [], librarySearch: 'running' }, hasColourTokens })
     const status = wrapper.get('[data-testid="search-answer"]')
@@ -98,6 +100,13 @@ describe('SectionDetail', () => {
     await wrapper.setProps({ finding: makeFinding('b'), detail: makeDetail('b') })
 
     expect(status.text()).toBe('')
+  })
+
+  it('announces that a search started', async () => {
+    const wrapper = mountDetail({ detail: null })
+    await wrapper.setProps({ detail: makeDetail('a', { suggestions: [], librarySearch: 'running' }) })
+
+    expect(wrapper.get('[data-testid="search-answer"]').text()).toBe('Searching libraries')
   })
 
   it('announces nothing when another colour is selected during a search', async () => {
