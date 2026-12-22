@@ -12,3 +12,4 @@ playwright-report/
 .claude/skills/
 .claude/plans/
 .claude/worktrees/
+/demo/out

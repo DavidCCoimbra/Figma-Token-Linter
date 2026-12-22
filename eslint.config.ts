@@ -14,6 +14,10 @@ export default defineConfig(
     rules: { 'no-undef': 'off' },
   },
   {
+    files: ['demo/**/*.js'],
+    languageOptions: { globals: { figma: 'readonly' } },
+  },
+  {
     files: ['src/rule/**/*.ts'],
     rules: {
       'no-restricted-globals': [
