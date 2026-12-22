@@ -24,7 +24,7 @@ for (const [id, file] of [
   })
 }
 
-for (const name of ['fix-a-token'] as const) {
+for (const name of ['fix-a-token', 'search-libraries', 'close-colour', 'sort-tokens'] as const) {
   test(`${name} frames`, async ({ page }) => {
     test.setTimeout(300_000)
     const frames = join(out, name)

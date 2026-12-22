@@ -108,6 +108,11 @@
 
 <script>
   const full = [0, 38, 1691]
+  const canvas = [338, 188, 1353]
+  const details = [348, 562, 676]
+  const settings = [330, 284, 720]
+  const result = [676, 412, 1015]
+  const fill = [1461, 818, 168, 38]
   const clips = {
     'fix-a-token': {
       length: 16.5,
@@ -130,6 +135,62 @@
         [0, 'This button uses a base token.'],
         [3.6, 'Check the whole page.'],
         [10.6, 'Fixed in a click. Same colour.'],
+      ],
+    },
+    'search-libraries': {
+      length: 12,
+      frames: [[0, 'library-0-check'], [1.9, 'library-1-searching'], [4.6, 'library-2-match'], [7.8, 'library-3-applied']],
+      camera: [[0, canvas], [2.2, canvas], [3, details], [7.9, details], [8.9, result], [12, result]],
+      pointer: [[.4, [930, 800]], [1.5, [846, 659]], [5.8, [846, 659]], [7.2, [973, 909]], [8.6, [973, 909]]],
+      presses: [1.7, 7.6],
+      rings: [[9.1, 12, fill]],
+      captions: [
+        [0, 'No token in this file has this green.'],
+        [1.9, 'So it looks in your libraries.'],
+        [4.6, 'Found one with the same colour.'],
+        [7.8, 'Fixed in a click.'],
+      ],
+    },
+    'close-colour': {
+      length: 12.5,
+      frames: [[0, 'close-0-check'], [1.9, 'close-1-reason'], [6.8, 'close-2-picked'], [8.6, 'close-3-applied']],
+      camera: [[0, canvas], [2, canvas], [2.8, details], [8.7, details], [9.7, result], [12.5, result]],
+      pointer: [
+        [.4, [930, 800]], [1.5, [846, 659]], [5.4, [846, 659]], [6.4, [900, 828]],
+        [7.3, [900, 828]], [8.1, [973, 909]], [9.4, [973, 909]],
+      ],
+      presses: [1.7, 6.6, 8.4],
+      rings: [[9.9, 12.5, fill]],
+      captions: [
+        [0, 'This notice uses a raw colour.'],
+        [1.9, 'No exact match. It tells you why.'],
+        [5, 'It shows a very close token.'],
+        [8.6, 'Applied only because you chose it.'],
+      ],
+    },
+    'sort-tokens': {
+      length: 14.5,
+      frames: [
+        [0, 'sort-0-check'], [1.7, 'sort-1-reason'], [5.2, 'sort-2-collections'], [7.1, 'sort-3-menu'],
+        [8.1, 'sort-4-role'], [9.4, 'sort-5-match'], [11.5, 'sort-6-applied'],
+      ],
+      camera: [
+        [0, canvas], [1.8, canvas], [2.6, details], [5.2, details], [6, settings],
+        [9.4, settings], [10.1, details], [11.6, details], [12.5, result], [14.5, result],
+      ],
+      pointer: [
+        [.3, [930, 800]], [1.3, [846, 659]], [4, [846, 659]], [4.8, [742, 909]], [5.6, [742, 909]],
+        [6.7, [945, 573]], [7.3, [945, 573]], [7.8, [945, 657]], [8.4, [945, 657]], [9, [707, 348]],
+        [9.6, [707, 348]], [10.9, [973, 909]], [12.2, [973, 909]],
+      ],
+      presses: [1.5, 5, 6.9, 7.9, 9.2, 11.3],
+      rings: [[12.6, 14.5, fill]],
+      captions: [
+        [0, 'Some tokens are hard to sort.'],
+        [1.7, 'It says when it can’t tell.'],
+        [5.2, 'Say what the collection holds.'],
+        [9.4, 'Now it can suggest the token.'],
+        [11.5, 'Fixed in a click.'],
       ],
     },
   }
