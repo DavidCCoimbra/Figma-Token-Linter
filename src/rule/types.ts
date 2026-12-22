@@ -57,3 +57,24 @@ export interface Suggestion {
   reason: string
   collectionName?: string
 }
+
+export interface GapInput {
+  tokens: readonly Token[]
+  kinds: ReadonlyMap<string, TokenKind>
+  use: ColourUse
+  hexByTokenId: ReadonlyMap<string, string>
+  collectionNames: ReadonlyMap<string, string>
+}
+
+export type GapOwnerKind = Exclude<TokenKind, 'role'>
+
+export interface GapOwner {
+  name: string
+  kind: GapOwnerKind
+  collectionName: string
+}
+
+export interface Gap {
+  owner: GapOwner | null
+  closest: Suggestion | null
+}
