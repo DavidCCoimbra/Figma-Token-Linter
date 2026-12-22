@@ -11,7 +11,7 @@ const items = [
 
 async function openMenu(value = 'role') {
   const wrapper = mount(MenuButton, {
-    props: { label: 'Role', hint: 'Kind of tokens', items, value, variant: 'choice', testId: 'trigger' },
+    props: { label: 'Role', hint: 'Kind of tokens', items, value, variant: 'dropdown', testId: 'trigger' },
     attachTo: document.body,
   })
   const get = (testId: string) => wrapper.get(`[data-testid="${testId}"]`)

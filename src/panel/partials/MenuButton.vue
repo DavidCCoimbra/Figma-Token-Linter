@@ -162,15 +162,15 @@ watch(isOpen, (isNowOpen, _wasOpen, onCleanup) => {
   white-space: nowrap;
 }
 
-.scope .trigger {
+.scope-picker .trigger {
   font-weight: var(--font-weight-semibold);
 }
 
-.scope .trigger:hover {
+.scope-picker .trigger:hover {
   background: var(--surface-hover);
 }
 
-.choice .trigger {
+.dropdown .trigger {
   justify-content: space-between;
   width: 88px;
   background: var(--surface-subtle);
@@ -186,19 +186,19 @@ watch(isOpen, (isNowOpen, _wasOpen, onCleanup) => {
   box-shadow: var(--shadow-menu);
 }
 
-.scope .menu {
+.scope-picker .menu {
   top: 27px;
   left: 0;
   width: 176px;
 }
 
-.choice .menu {
+.dropdown .menu {
   top: 23px;
   left: 0;
   width: 96px;
 }
 
-.choice .upwards {
+.dropdown .upwards {
   top: auto;
   bottom: 23px;
 }

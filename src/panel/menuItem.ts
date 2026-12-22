@@ -5,4 +5,4 @@ export interface MenuItem<Value extends string> {
   isDisabled?: boolean
 }
 
-export type MenuVariant = 'scope' | 'choice'
+export type MenuVariant = 'scope-picker' | 'dropdown'

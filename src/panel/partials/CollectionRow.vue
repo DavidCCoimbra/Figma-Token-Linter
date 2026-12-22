@@ -34,7 +34,7 @@ const ITEMS = [
       :hint="`Kind of tokens in ${collection.name}`"
       :items="ITEMS"
       :value="collection.choice"
-      variant="choice"
+      variant="dropdown"
       test-id="collection-choice"
       @click:item="(choice) => emit('click:choice', choice)"
     />

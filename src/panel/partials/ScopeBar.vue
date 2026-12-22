@@ -49,7 +49,7 @@ defineExpose({
       hint="Choose what to check"
       :items="items"
       :value="scope.kind"
-      variant="scope"
+      variant="scope-picker"
       test-id="scope-button"
       @click:item="(kind) => emit('click:scope', kind)"
     />
