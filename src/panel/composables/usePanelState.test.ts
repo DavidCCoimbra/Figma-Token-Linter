@@ -49,6 +49,14 @@ describe('usePanelState', () => {
     expect([results(), detail.value]).toEqual([{ ...before[0], collections: [legacyCollection, found] }, before[1]])
   })
 
+  it('takes the not classified tokens that come with collections', () => {
+    const { results, receive } = openResults()
+    const token = { id: 'danger', name: 'danger', collectionName: 'Colours (Brand kit)' }
+    receive({ type: 'collections', collections: [legacyCollection], unknownTokens: [token] })
+
+    expect(results()?.unknownTokens).toEqual([token])
+  })
+
   it('ignores collections that arrive during a check', () => {
     const { stage, receive } = openResults()
     receive({ type: 'progress', scope: { kind: 'page', name: 'Checkout' }, checked: 1, total: 2 })

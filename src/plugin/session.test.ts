@@ -359,7 +359,7 @@ describe('a library search', () => {
     expect(listed(opened)).toEqual([localKeys, [...localKeys, 'brand'], [...localKeys, 'brand'], localKeys])
   })
 
-  it('leaves the counts of a collection that layers use alone', async () => {
+  it('names a collection that layers use after its library, and leaves its counts alone', async () => {
     const used = { ...danger, isRemote: true }
     const opened = await openChecked({
       collections: [...collections, { key: 'brand', name: 'Brand' }],
@@ -370,7 +370,36 @@ describe('a library search', () => {
     const own = opened.results().collections
 
     expect(own).toContainEqual({ key: 'brand', name: 'Brand', choice: 'auto', base: 0, role: 1, unknown: 0 })
-    expect(opened.messages.find(({ type }) => type === 'collections')).toEqual({ type: 'collections', collections: own })
+    expect(opened.messages.find(({ type }) => type === 'collections')).toMatchObject({
+      collections: own.map((row) => (row.key === 'brand' ? { ...row, name: 'Brand (Brand kit)' } : row)),
+    })
+  })
+
+  it('names the library of a used token that is not classified, in the list and the explanation', async () => {
+    const opened = await openChecked({
+      collections: [...collections, { key: 'sale', name: 'Sale' }],
+      tokens: [...tokens, { id: 'sale', name: 'sale', collectionKey: 'sale', value: { hex: 'C02F1D' }, isRemote: true }],
+      layers: [{ id: 'fine', fills: [{ hex: 'C02F1D', tokenId: 'sale' }] }, lost],
+      libraries: [sale],
+    })
+    const sent = opened.messages.find((message) => message.type === 'collections')
+
+    expect(sent?.unknownTokens).toContainEqual({ id: 'sale', name: 'sale', collectionName: 'Sale (Sale kit)' })
+    expect(opened.detail().gap?.owner).toMatchObject({ collectionName: 'Sale (Sale kit)' })
+  })
+
+  it('sends nothing again when a layer changes but its colours do not', async () => {
+    const opened = await openChecked({
+      collections: [...collections, { key: 'brand', name: 'Brand' }],
+      tokens: [...tokens, { ...danger, isRemote: true }],
+      layers: [{ id: 'fine', fills: [{ hex: 'C02F1D', tokenId: danger.id }] }, { id: 'lost', fills: [{ hex: '123456' }] }],
+      libraries: [brand],
+    })
+    const sent = opened.messages.length
+    opened.host.editByHand('lost', (layer) => { layer.strokes = [{ hex: '0F7A5F', tokenId: actionPrimary.id }] })
+    await settle()
+
+    expect(opened.messages).toHaveLength(sent)
   })
 
   it('keeps the name and counts of its collection after a token of it is applied and undone', async () => {
@@ -396,6 +425,7 @@ describe('a library search', () => {
 
     await opened.session.receive({ type: 'check', scope: 'current' })
     expect(names()).toEqual(['Brand (Brand kit)', 'Brand (Second kit)'])
+    expect(opened.results().collections.slice(-2).map(({ name }) => name)).toEqual(['Brand (Brand kit)', 'Brand (Second kit)'])
   })
 
   it('answers with the colours that tokens have when it ends', async () => {

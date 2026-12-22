@@ -21,6 +21,11 @@ export function withoutCollections<T extends { key: string }>(collections: reado
   return collections.filter(({ key }) => !otherKeys.has(key))
 }
 
+export function nameCollections<T extends FileTokens>(file: T, namedCollections: readonly Collection[]): T {
+  const names = new Map(namedCollections.map(({ key, name }) => [key, name]))
+  return { ...file, collections: file.collections.map(({ key, name }) => ({ key, name: names.get(key) ?? name })) }
+}
+
 export function addLibraries(file: FileTokens, found: FileTokens): FileTokens {
   const tokenIds = new Set(file.tokens.map(({ id }) => id))
   return {

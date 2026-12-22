@@ -85,7 +85,10 @@ export function usePanelState(): UsePanelStateReturn {
         showDetail(message.detail)
         break
       case 'collections':
-        changeResults({ collections: message.collections })
+        changeResults({
+          collections: message.collections,
+          ...(message.unknownTokens && { unknownTokens: message.unknownTokens }),
+        })
         break
     }
   }

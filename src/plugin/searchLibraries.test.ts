@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createFakeHost, toToken, type FakeToken } from '../../tests/fakeHost'
-import { addLibraries, searchLibraries, summariseLibraries } from './searchLibraries'
+import { addLibraries, nameCollections, searchLibraries, summariseLibraries } from './searchLibraries'
 
 const red: FakeToken = { id: 'red', name: 'red', collectionKey: 'brand', value: { hex: 'C02F1D' } }
 const danger: FakeToken = { id: 'danger', name: 'text/danger', collectionKey: 'theme', value: { tokenId: 'red' } }
@@ -39,6 +39,14 @@ describe('searchLibraries', () => {
     const answer = await searchLibraries(host, { collections: [{ key: 'theme', name: 'Theme' }], tokens: [remote(danger)] })
 
     expect(answer).toMatchObject({ collections: [brand], namedCollections: [brand, theme] })
+  })
+})
+
+describe('nameCollections', () => {
+  it('names the collections of a library, and leaves the others and the tokens alone', () => {
+    const file = { collections: [local, { key: 'brand', name: 'Colours' }], tokens: [remote(red)] }
+
+    expect(nameCollections(file, [brand, theme])).toEqual({ collections: [local, brand], tokens: file.tokens })
   })
 })
 

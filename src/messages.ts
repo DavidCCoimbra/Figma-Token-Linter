@@ -75,7 +75,7 @@ export type PluginMessage =
   | { type: 'progress'; scope: Scope; checked: number; total: number }
   | { type: 'results'; results: Results }
   | { type: 'detail'; detail: FindingDetail }
-  | { type: 'collections'; collections: readonly CollectionSummary[] }
+  | { type: 'collections'; collections: readonly CollectionSummary[]; unknownTokens?: readonly UnknownToken[] }
 
 export type PanelMessage =
   | { type: 'open' }
