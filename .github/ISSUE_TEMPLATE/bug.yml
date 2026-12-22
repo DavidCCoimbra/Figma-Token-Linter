@@ -1,0 +1,44 @@
+name: Something is wrong
+description: The plugin broke, missed a colour, or reported one that is fine
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: This page is public. Leave out company names, private file links and screenshots of private designs.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The release you downloaded, or the commit you built.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: What you did
+      description: What was selected, and what you clicked in the plugin.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened
+      description: If Figma shows "Token linter ran into a problem", add a screenshot of the message.
+    validations:
+      required: true
+  - type: input
+    id: tokens
+    attributes:
+      label: The token
+      description: Its name, its collection, and whether it comes from this file or a library. Change the names if they are private.
+  - type: input
+    id: system
+    attributes:
+      label: Figma and system
+      description: Your Figma desktop version, and macOS or Windows.
