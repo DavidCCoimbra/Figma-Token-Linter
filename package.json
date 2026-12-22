@@ -5,9 +5,10 @@
   "type": "module",
   "scripts": {
     "lint": "eslint . --max-warnings 0",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.figma.json && tsc --noEmit -p tsconfig.tests.json",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.figma.json && tsc --noEmit -p tsconfig.panel.json && tsc --noEmit -p tsconfig.tests.json",
     "test": "vitest run",
     "check": "pnpm lint && pnpm typecheck && pnpm test",
+    "build": "vite build -c vite.code.config.ts && vite build -c vite.panel.config.ts",
     "accept": "node scripts/accept.ts"
   },
   "devDependencies": {
