@@ -30,7 +30,7 @@ const actionsBar = useTemplateRef<InstanceType<typeof ActionsBar>>('actions-bar'
 const collectionsOpener = shallowRef<CollectionsOpener | null>(null)
 let fixStartedFrom: Element | null = null
 
-const action = computed(() => chooseFixAction(detail.value))
+const action = computed(() => chooseFixAction(detail.value, chosenSuggestion.value))
 const isActionsBarShown = computed(() => {
   if (stage.value.status !== 'results') return false
   const { collections, findings, unknownTokens, fixedLayerName } = stage.value.results

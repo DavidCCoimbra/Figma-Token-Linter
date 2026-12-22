@@ -18,9 +18,10 @@ const emit = defineEmits<Emits>()
 
 const list = useTemplateRef<HTMLUListElement>('list')
 const focusedTokenId = shallowRef<string | null>(null)
-const tabStopId = computed(() =>
-  suggestions.some(({ tokenId }) => tokenId === focusedTokenId.value) ? focusedTokenId.value : chosenTokenId,
-)
+const tabStopId = computed(() => {
+  const isListed = suggestions.some(({ tokenId }) => tokenId === focusedTokenId.value)
+  return isListed ? focusedTokenId.value : (chosenTokenId ?? suggestions[0]?.tokenId)
+})
 
 function handleKeydown(event: KeyboardEvent) {
   if (event.metaKey || event.ctrlKey || event.altKey) return

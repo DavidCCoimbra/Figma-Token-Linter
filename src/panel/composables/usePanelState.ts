@@ -34,6 +34,8 @@ export function usePanelState(): UsePanelStateReturn {
   )
   const chosenSuggestion = computed(() => {
     const suggestions = detail.value?.suggestions ?? []
+    const closest = detail.value?.gap?.closest
+    if (closest) return closest.tokenId === chosenTokenId.value ? closest : null
     return suggestions.find(({ tokenId }) => tokenId === chosenTokenId.value) ?? suggestions[0] ?? null
   })
 
@@ -45,8 +47,17 @@ export function usePanelState(): UsePanelStateReturn {
     if (results.value?.fixedLayerName) changeResults({ fixedLayerName: null })
   }
 
+  function showResults(shown: Results) {
+    const findingId = latestDetail.value?.findingId
+    const hexIn = (listed: Results | null) => listed?.findings.find(({ id }) => id === findingId)?.hex
+    if (latestDetail.value?.gap?.closest && hexIn(shown) !== hexIn(results.value)) chosenTokenId.value = null
+    stage.value = { status: 'results', results: shown }
+  }
+
   function showDetail(shown: FindingDetail) {
-    if (shown.findingId !== latestDetail.value?.findingId) chosenTokenId.value = null
+    const isSameFinding = shown.findingId === latestDetail.value?.findingId
+    const isSameOffer = shown.gap?.closest?.reason === latestDetail.value?.gap?.closest?.reason
+    if (!isSameFinding || !isSameOffer) chosenTokenId.value = null
     latestDetail.value = shown
     if (shown.findingId !== results.value?.selectedId) changeResults({ selectedId: shown.findingId, fixedLayerName: null })
     else if (shown.problem) forgetFix()
@@ -68,7 +79,7 @@ export function usePanelState(): UsePanelStateReturn {
         break
       }
       case 'results':
-        stage.value = { status: 'results', results: message.results }
+        showResults(message.results)
         break
       case 'detail':
         showDetail(message.detail)

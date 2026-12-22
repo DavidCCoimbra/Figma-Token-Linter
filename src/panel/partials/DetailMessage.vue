@@ -3,17 +3,16 @@ import type { MessageVariant } from '../messageVariant'
 
 interface Props {
   title: string
-  text: string
   variant?: MessageVariant
 }
 
-const { title, text, variant = 'notice' } = defineProps<Props>()
+const { title, variant = 'notice' } = defineProps<Props>()
 </script>
 
 <template>
   <div class="message" :class="variant" :role="variant === 'error' ? 'alert' : undefined">
     <p class="title">{{ title }}</p>
-    <p class="text">{{ text }}</p>
+    <p class="text"><slot /></p>
   </div>
 </template>
 
@@ -29,6 +28,7 @@ const { title, text, variant = 'notice' } = defineProps<Props>()
 }
 
 .text {
+  overflow-wrap: anywhere;
   color: var(--text-muted);
 }
 

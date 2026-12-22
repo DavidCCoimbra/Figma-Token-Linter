@@ -12,6 +12,13 @@ describe('SuggestionList', () => {
     expect(rows[0]?.text()).toBe('action/primaryReason for action/primary')
   })
 
+  it('can be reached with Tab when nothing is chosen', () => {
+    const rows = mount(SuggestionList, { props: { suggestions, chosenTokenId: null } }).findAll('[data-testid="suggestion"]')
+
+    expect(rows.map((row) => row.attributes('aria-pressed'))).toEqual(['false', 'false', 'false'])
+    expect(rows.map((row) => row.attributes('tabindex'))).toEqual(['0', '-1', '-1'])
+  })
+
   it('names the collection after the reason when it is given', () => {
     const twins = [
       makeSuggestion('action/primary', { tokenId: 'a', reason: 'Same colour on this layer', collectionName: 'Theme' }),

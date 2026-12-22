@@ -3,6 +3,7 @@ import { computed, useTemplateRef, watch } from 'vue'
 import type { Finding, FindingDetail } from '../../messages'
 import { FAILURE_REASONS, PROPERTY_LABELS } from '../words'
 import DetailMessage from './DetailMessage.vue'
+import NoMatchMessage from './NoMatchMessage.vue'
 import SuggestionList from './SuggestionList.vue'
 import TokenName from './TokenName.vue'
 
@@ -27,27 +28,13 @@ const failure = computed(() => {
   return problem && problem !== 'deleted' ? FAILURE_REASONS[problem] : null
 })
 
-const notice = computed(() => {
-  if (!detail) return null
-  if (detail.problem === 'deleted') {
-    return { title: 'This layer was deleted', text: 'It was removed after the check, so there is nothing to fix.' }
-  }
-  if (detail.suggestions.length > 0) return null
-  if (!hasColourTokens) {
-    return {
-      title: 'No colour tokens to suggest',
-      text: "The plugin can't find any colour variables in this file. Add some to this file, then check again.",
-    }
-  }
-  const panel = finding.property === 'stroke' ? 'Stroke' : 'Fill'
-  return {
-    title: 'No role token has this colour',
-    text: `Choose one yourself in Figma's ${panel} panel, or add a token for it and check again.`,
-  }
+const shownSuggestions = computed(() => {
+  if (!detail || detail.suggestions.length > 0) return detail?.suggestions ?? []
+  return detail.gap?.closest ? [detail.gap.closest] : []
 })
 
 const applyNote = computed(() => {
-  if (!detail || detail.suggestions.length === 0) return ''
+  if (shownSuggestions.value.length === 0) return ''
   return `Apply replaces it ${finding.words ? 'for these words' : 'on this layer'}.`
 })
 
@@ -77,15 +64,23 @@ watch(
         <template v-else>Uses a colour style.</template>
         {{ applyNote }}
       </p>
-      <DetailMessage v-if="notice" :title="notice.title" :text="notice.text" />
+      <DetailMessage v-if="detail?.problem === 'deleted'" title="This layer was deleted">
+        It was removed after the check, so there is nothing to fix.
+      </DetailMessage>
+      <template v-else-if="detail?.suggestions.length === 0">
+        <NoMatchMessage v-if="hasColourTokens" :property="finding.property" :gap="detail.gap" />
+        <DetailMessage v-else title="No colour tokens to suggest">
+          The plugin can't find any colour variables in this file. Add some to this file, then check again.
+        </DetailMessage>
+      </template>
       <SuggestionList
-        v-if="detail && detail.suggestions.length > 0"
+        v-if="shownSuggestions.length > 0"
         :key="finding.id"
-        :suggestions="detail.suggestions"
+        :suggestions="shownSuggestions"
         :chosen-token-id="chosenTokenId"
         @click:suggestion="(tokenId) => emit('click:suggestion', tokenId)"
       />
-      <DetailMessage v-if="failure" ref="failure" variant="error" title="Nothing was changed" :text="failure" />
+      <DetailMessage v-if="failure" ref="failure" variant="error" title="Nothing was changed">{{ failure }}</DetailMessage>
     </div>
   </section>
 </template>

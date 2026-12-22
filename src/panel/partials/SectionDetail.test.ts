@@ -1,7 +1,7 @@
 import { mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
-import { makeDetail, makeFinding } from '../../../tests/panelSamples'
+import { makeDetail, makeFinding, makeSuggestion } from '../../../tests/panelSamples'
 import type { Finding, FindingDetail } from '../../messages'
 import SectionDetail from './SectionDetail.vue'
 
@@ -9,14 +9,17 @@ interface Options {
   finding?: Partial<Finding>
   detail?: Partial<FindingDetail> | null
   hasColourTokens?: boolean
+  chosenTokenId?: string | null
 }
 
-const mountDetail = ({ finding = {}, detail = {}, hasColourTokens = true }: Options) =>
+const closest = makeSuggestion('surface/notice')
+
+const mountDetail = ({ finding = {}, detail = {}, hasColourTokens = true, chosenTokenId = 'action/primary' }: Options) =>
   mount(SectionDetail, {
     props: {
       finding: makeFinding('a', finding),
       detail: detail && makeDetail('a', detail),
-      chosenTokenId: 'action/primary',
+      chosenTokenId,
       hasColourTokens,
     },
   })
@@ -34,12 +37,30 @@ describe('SectionDetail', () => {
     expect(mountDetail({ detail: null }).get('[data-testid="suggestions"]').text()).toBe('')
   })
 
+  it('explains a colour without a match', () => {
+    const text = mountDetail({ finding: { property: 'stroke' }, detail: { suggestions: [], gap: { owner: null, closest: null } } }).text()
+
+    expect(text).toContain('No role token has this colour')
+    expect(text).toContain('Stroke panel')
+  })
+
+  it('offers a close token without choosing it, and passes the choice on', async () => {
+    const wrapper = mountDetail({ detail: { suggestions: [], gap: { owner: null, closest } }, chosenTokenId: null })
+    const rows = wrapper.findAll('[data-testid="suggestion"]')
+    expect(rows.map((row) => row.attributes('aria-pressed'))).toEqual(['false'])
+    await rows[0]?.trigger('click')
+
+    expect(wrapper.text()).toContain('surface/notice is very close')
+    expect(wrapper.emitted('click:suggestion')).toEqual([['surface/notice']])
+  })
+
   it.each([
-    ['fill', 'Fill panel'],
-    ['text', 'Fill panel'],
-    ['stroke', 'Stroke panel'],
-  ] as const)('points a %s without a match to the %s', (property, panel) => {
-    expect(mountDetail({ finding: { property }, detail: { suggestions: [] } }).text()).toContain(panel)
+    ['says what Apply replaces with a close token', closest, 'Uses the style Notice. Apply replaces it on this layer.'],
+    ['leaves Apply out with nothing to apply', null, 'Uses the style Notice.'],
+  ])('names the style and %s', (_, offered, note) => {
+    const wrapper = mountDetail({ detail: { suggestions: [], style: { name: 'Notice' }, gap: { owner: null, closest: offered } } })
+
+    expect(wrapper.get('[data-testid="style-note"]').text()).toBe(note)
   })
 
   it('says when the file has no colour tokens', () => {
