@@ -2,8 +2,8 @@ import { spawnSync } from 'node:child_process'
 
 const slice = Number(process.argv[2])
 
-if (![1, 2, 3, 4, 5, 6].includes(slice)) {
-  console.error('Usage: pnpm accept <1-6>')
+if (![1, 2, 3, 4, 5, 6, 7].includes(slice)) {
+  console.error('Usage: pnpm accept <1-7>')
   process.exit(1)
 }
 
@@ -17,5 +17,5 @@ function foldersFrom(...slices: number[]): string[] {
 }
 
 if (slice >= 3) run('build')
-run('exec', 'vitest', 'run', '--config', 'vitest.acceptance.config.ts', ...foldersFrom(1, 2, 3, 6))
-if (slice >= 4) run('exec', 'playwright', 'test', ...foldersFrom(4, 5, 6))
+run('exec', 'vitest', 'run', '--config', 'vitest.acceptance.config.ts', ...foldersFrom(1, 2, 3, 6, 7))
+if (slice >= 4) run('exec', 'playwright', 'test', ...foldersFrom(4, 5, 6, 7))
