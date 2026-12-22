@@ -174,7 +174,15 @@ export function createFakeHost(options: FakeHostOptions): FakeHost {
       new Map(flatten(layers).map((layer) => [layer.id, JSON.stringify({ ...layer, children: null })]))
     const old = describe(before)
     const fresh = describe(after)
-    return [...new Set([...old.keys(), ...fresh.keys()])].filter((id) => old.get(id) !== fresh.get(id))
+    const isAddedOrRemoved = (id: string) => old.has(id) !== fresh.has(id)
+    const insideAnother = new Set(
+      flatten([...before, ...after])
+        .filter((layer) => isAddedOrRemoved(layer.id))
+        .flatMap((layer) => flatten(layer.children ?? []).map(({ id }) => id)),
+    )
+    return [...new Set([...old.keys(), ...fresh.keys()])].filter(
+      (id) => old.get(id) !== fresh.get(id) && !(isAddedOrRemoved(id) && insideAnother.has(id)),
+    )
   }
 
   function commit(): void {

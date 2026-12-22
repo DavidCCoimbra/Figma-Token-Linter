@@ -61,5 +61,5 @@ export interface Host {
   loadChoices: (collectionKeys: readonly string[]) => Promise<CollectionChoices>
   saveChoice: (collectionKey: string, choice: CollectionChoice) => Promise<void>
   onSelectionChange: (listener: () => void) => void
-  onLayersChange: (listener: (layerIds: readonly string[]) => void) => void
+  onLayersChange: (listener: (layerIds: readonly string[]) => Promise<void>) => void
 }

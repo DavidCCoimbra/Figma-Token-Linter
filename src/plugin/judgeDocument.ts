@@ -11,9 +11,10 @@ export interface Judgement {
 }
 
 export function judgeDocument(
-  { colours, tokens, collections }: Pick<CheckedDocument, 'colours' | 'tokens' | 'collections'>,
+  { coloursByLayer, tokens, collections }: CheckedDocument,
   choices: CollectionChoices,
 ): Judgement {
+  const colours = [...coloursByLayer.values()].flatMap((layerColours) => layerColours ?? [])
   const { mistakes, kinds, unknownTokenIds } = checkColours({ tokens, choices, uses: colours })
   const coloursById = new Map(colours.map((colour) => [colour.id, colour]))
   const tokensById = new Map(tokens.map((token) => [token.id, token]))

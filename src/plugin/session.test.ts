@@ -25,6 +25,14 @@ function slowPage(first: FakeLayer): FakeLayer[] {
   return [first, ...Array.from({ length: 100 }, (_, index) => ({ id: `slow${String(index)}` }))]
 }
 
+const settle = () => new Promise((resolve) => setTimeout(resolve, 20))
+
+async function openChecked(options: FakeHostOptions) {
+  const opened = open({ ...file, ...options })
+  await opened.session.receive({ type: 'check', scope: 'current' })
+  return opened
+}
+
 async function startCheck({ host, session }: Open, scope: ScopeRequest = 'current') {
   const before = host.layerReads()
   const finished = session.receive({ type: 'check', scope })
@@ -227,6 +235,202 @@ describe('a collection choice', () => {
 
     expect(typesOf(opened).slice(sent)).toEqual(['results', 'results', 'detail'])
     expect(opened.detail().suggestions).toHaveLength(3)
+  })
+})
+
+describe('select', () => {
+  it('sends only the suggestions, and ignores a finding that is not listed', async () => {
+    const opened = await openChecked({ layers: [{ id: 'a', fills: [wrong] }, { id: 'b', fills: [wrong] }] })
+    const sent = opened.messages.length
+    await opened.session.receive({ type: 'select', findingId: opened.findingOn('b') })
+    await opened.session.receive({ type: 'select', findingId: 'gone' })
+
+    expect(typesOf(opened).slice(sent)).toEqual(['selection', 'detail'])
+    expect(opened.host.shownLayerIds()).toEqual(['b'])
+  })
+})
+
+describe('apply', () => {
+  const layers: FakeLayer[] = ['a', 'b', 'c'].map((id) => ({ id, fills: [wrong] }))
+  const applyTo = ({ session, findingOn }: Open, layerId: string) =>
+    session.receive({ type: 'apply', findingId: findingOn(layerId), tokenId: actionPrimary.id })
+
+  it('is not disturbed by the change event it causes', async () => {
+    const opened = await openChecked({ layers })
+    await applyTo(opened, 'a')
+    const sent = opened.messages.length
+    await settle()
+
+    expect(opened.messages).toHaveLength(sent)
+    expect(opened.results()).toMatchObject({ selectedId: opened.findingOn('b'), fixedLayerName: 'a' })
+  })
+
+  it('writes once when it is asked twice', async () => {
+    const opened = await openChecked({ layers })
+    const commitUndo = vi.spyOn(opened.host, 'commitUndo')
+    await Promise.all([applyTo(opened, 'a'), applyTo(opened, 'a')])
+
+    expect(opened.host.writes()).toHaveLength(1)
+    expect(commitUndo).toHaveBeenCalledOnce()
+  })
+
+  it('commits its undo step before it selects the next layer', async () => {
+    const opened = await openChecked({ layers })
+    const commitUndo = vi.spyOn(opened.host, 'commitUndo')
+    const showLayer = vi.spyOn(opened.host, 'showLayer')
+    await applyTo(opened, 'a')
+
+    expect(commitUndo.mock.invocationCallOrder[0]).toBeLessThan(showLayer.mock.invocationCallOrder[0] ?? 0)
+  })
+
+  it('goes back to the first finding after the last one', async () => {
+    const opened = await openChecked({ layers })
+    await opened.session.receive({ type: 'select', findingId: opened.findingOn('c') })
+    await applyTo(opened, 'c')
+
+    expect(opened.results().selectedId).toBe(opened.findingOn('a'))
+    expect(opened.host.shownLayerIds().at(-1)).toBe('a')
+  })
+
+  it('forgets the fixed layer after the next action', async () => {
+    const opened = await openChecked({ layers })
+    await applyTo(opened, 'a')
+    await opened.session.receive({ type: 'choose', collectionKey: 'legacy', choice: 'role' })
+
+    expect(opened.results().fixedLayerName).toBeNull()
+  })
+
+  it('does not write or commit when the layer was deleted', async () => {
+    const opened = await openChecked({ layers })
+    const commitUndo = vi.spyOn(opened.host, 'commitUndo')
+    opened.host.deleteByHand('a', { isEventLost: true })
+    await applyTo(opened, 'a')
+
+    expect(opened.detail()).toMatchObject({ suggestions: [], problem: 'deleted' })
+    expect(commitUndo).not.toHaveBeenCalled()
+  })
+
+  it('reaches a check that starts while it is writing', async () => {
+    const opened = await openChecked({ layers })
+    const bindToken = opened.host.bindToken
+    let checked: Promise<void> | null = null
+    vi.spyOn(opened.host, 'bindToken').mockImplementationOnce(async (target, tokenId) => {
+      checked = opened.session.receive({ type: 'check', scope: 'page' })
+      await settle()
+      return bindToken(target, tokenId)
+    })
+    await applyTo(opened, 'a')
+    await checked
+
+    expect(opened.host.writes()).toHaveLength(1)
+    expect(foundOn(opened)).toEqual(['b', 'c'])
+  })
+})
+
+describe('a change in the document', () => {
+  it('updates a listed layer and keeps the selected finding', async () => {
+    const opened = await openChecked({ layers: [{ id: 'a', fills: [wrong] }, { id: 'b', fills: [wrong] }] })
+    await opened.session.receive({ type: 'select', findingId: opened.findingOn('b') })
+    opened.host.editByHand('a', (layer) => { layer.fills = [raw] })
+    await vi.waitFor(() => { expect(foundOn(opened)).toEqual(['b', 'a']) })
+
+    expect(opened.results().selectedId).toBe(opened.findingOn('b'))
+  })
+
+  it('reads again only a layer that has, or had, a finding', async () => {
+    const opened = await openChecked({ layers: [{ id: 'a', fills: [wrong] }, { id: 'fine', fills: [{ hex: '0F7A5F', tokenId: actionPrimary.id }] }] })
+    const reads = opened.host.layerReads()
+    opened.host.editByHand('fine', (layer) => { layer.fills = [raw] })
+    await settle()
+    expect(opened.host.layerReads()).toBe(reads)
+
+    opened.host.editByHand('a', (layer) => { layer.fills = [{ hex: '0F7A5F', tokenId: actionPrimary.id }] })
+    await vi.waitFor(() => { expect(foundOn(opened)).toEqual([]) })
+    opened.host.editByHand('a', (layer) => { layer.fills = [raw] })
+    await vi.waitFor(() => { expect(foundOn(opened)).toEqual(['a']) })
+    expect(opened.host.layerReads()).toBe(reads + 2)
+  })
+
+  it('lists a fixed finding again after an undo, even when a check ran in between', async () => {
+    const opened = await openChecked({ layers: [{ id: 'a', fills: [wrong] }, { id: 'b', fills: [wrong] }] })
+    await opened.session.receive({ type: 'apply', findingId: opened.findingOn('a'), tokenId: actionPrimary.id })
+    await opened.session.receive({ type: 'check', scope: 'current' })
+    expect(foundOn(opened)).toEqual(['b'])
+    await opened.session.receive({ type: 'undo' })
+
+    await vi.waitFor(() => { expect(foundOn(opened)).toEqual(['a', 'b']) })
+    expect(opened.results()).toMatchObject({ selectedId: opened.findingOn('b'), fixedLayerName: null })
+  })
+
+  it('removes the findings inside a deleted layer, and lists them again when it is back', async () => {
+    const opened = await openChecked({
+      layers: [{ id: 'frame', children: [{ id: 'inner', children: [{ id: 'a', fills: [wrong] }] }] }, { id: 'b', fills: [wrong] }],
+    })
+    opened.host.deleteByHand('frame')
+    await vi.waitFor(() => { expect(foundOn(opened)).toEqual(['b']) })
+    await opened.session.receive({ type: 'undo' })
+
+    await vi.waitFor(() => { expect(foundOn(opened)).toEqual(['a', 'b']) })
+  })
+
+  it('reads a library token that was not used before', async () => {
+    const library = { key: 'library', name: 'Shared' }
+    const shared = { id: 'shared', name: 'blue/500', collectionKey: 'library', value: { hex: 'C02F1D' }, isRemote: true }
+    const opened = await openChecked({
+      collections: [...collections, library],
+      tokens: [...tokens, shared],
+      layers: [{ id: 'a', fills: [raw] }],
+    })
+    opened.host.editByHand('a', (layer) => { layer.fills = [{ hex: 'C02F1D', tokenId: 'shared' }] })
+
+    await vi.waitFor(() => { expect(opened.results().findings).toMatchObject([{ kind: 'base', tokenName: 'blue/500' }]) })
+  })
+
+  it('made during a check is in its results', async () => {
+    const opened = open({ ...file, layers: slowPage({ id: 'a', fills: [wrong] }), readCostMs: 1 })
+    const { finished } = await startCheck(opened)
+    opened.host.editByHand('a', (layer) => { layer.fills = [raw] })
+    await finished
+
+    expect(typesOf(opened).filter((type) => type === 'results')).toHaveLength(1)
+    expect(opened.results().findings).toMatchObject([{ layerId: 'a', kind: 'raw' }])
+  })
+
+  it('made during a cancelled check is in the earlier results', async () => {
+    const opened = await openChecked({ layers: slowPage({ id: 'a', fills: [wrong] }), readCostMs: 1 })
+    const sent = opened.messages.length
+    const { finished } = await startCheck(opened)
+    opened.host.editByHand('a', (layer) => { layer.fills = [raw] })
+    await settle()
+    expect(typesOf(opened).slice(sent)).not.toContain('results')
+    await Promise.all([opened.session.receive({ type: 'cancel' }), finished])
+
+    expect(opened.results().findings).toMatchObject([{ layerId: 'a', kind: 'raw' }])
+  })
+})
+
+describe('a check that fails', () => {
+  const failure = new Error('Figma failed')
+
+  it('goes back to Ready the first time, and passes the error on', async () => {
+    const opened = open({ ...file, layers: [{ id: 'a', fills: [wrong] }] })
+    vi.spyOn(opened.host, 'readFileTokens').mockRejectedValueOnce(failure)
+
+    await expect(opened.session.receive({ type: 'check', scope: 'current' })).rejects.toBe(failure)
+    expect(opened.messages.at(-1)).toMatchObject({ type: 'ready' })
+    await opened.session.receive({ type: 'check', scope: 'current' })
+    expect(foundOn(opened)).toEqual(['a'])
+  })
+
+  it('goes back to the earlier findings on a repeat check', async () => {
+    const opened = await openChecked({ layers: [{ id: 'a', fills: [wrong] }] })
+    const earlier = opened.results()
+    vi.spyOn(opened.host, 'pageLayers').mockImplementationOnce(() => { throw failure })
+    const sent = opened.messages.length
+
+    await expect(opened.session.receive({ type: 'check', scope: 'page' })).rejects.toBe(failure)
+    expect(typesOf(opened).slice(sent)).toEqual(['results', 'detail'])
+    expect(opened.results()).toEqual(earlier)
   })
 })
 

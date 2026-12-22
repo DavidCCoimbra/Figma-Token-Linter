@@ -1,21 +1,16 @@
-import type { FileTokens, Host, Layer, LayerColour } from '../host/host'
+import type { FileTokens, Host } from '../host/host'
 import type { Scope } from '../messages'
 import type { CollectionChoices } from '../rule/types'
 import { findLayers, type ScopeTarget } from './findLayers'
+import { readColours, type FoundColour } from './readColours'
 import { readUsedLibraryTokens } from './readUsedLibraryTokens'
 import { runInChunks } from './runInChunks'
-
-export interface FoundColour extends LayerColour {
-  id: string
-  layerId: string
-  layerName: string
-}
 
 export interface CheckedDocument extends FileTokens {
   target: ScopeTarget
   scope: Scope
   checkedLayers: number
-  colours: readonly FoundColour[]
+  coloursByLayer: ReadonlyMap<string, readonly FoundColour[] | null>
   savedChoices: CollectionChoices
 }
 
@@ -24,15 +19,6 @@ interface ReadDocumentOptions {
   target: ScopeTarget
   isStopped: () => boolean
   onProgress: (scope: Scope, checked: number, total: number) => void
-}
-
-function readColours(layer: Layer): FoundColour[] {
-  return layer.colours().map((colour) => ({
-    ...colour,
-    id: [layer.id, colour.property, colour.range?.start ?? 'all', colour.paintIndex].join('/'),
-    layerId: layer.id,
-    layerName: layer.name,
-  }))
 }
 
 export async function readDocument({
@@ -50,7 +36,7 @@ export async function readDocument({
         onProgress(countedScope, 0, total)
       },
     })
-    const colours: FoundColour[] = []
+    const coloursByLayer = new Map<string, readonly FoundColour[]>()
     const waiting = layers.values()
     let checked = 0
     const report = () => {
@@ -62,19 +48,19 @@ export async function readDocument({
       () => {
         const { value: layer } = waiting.next()
         if (!layer) return false
-        colours.push(...readColours(layer))
+        coloursByLayer.set(layer.id, readColours(layer))
         checked += 1
         return true
       },
       { isStopped, onPause: report },
     )
-    return { scope, checkedLayers: checked, colours }
+    return { scope, checkedLayers: checked, coloursByLayer }
   }
 
   const [file, read] = await Promise.all([host.readFileTokens(), readLayers()])
   if (isStopped()) return null
 
-  const usedTokenIds = new Set(read.colours.flatMap(({ tokenId }) => tokenId ?? []))
+  const usedTokenIds = new Set([...read.coloursByLayer.values()].flat().flatMap(({ tokenId }) => tokenId ?? []))
   const { collections, tokens } = await readUsedLibraryTokens(host, file, usedTokenIds)
   if (isStopped()) return null
 
