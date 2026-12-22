@@ -3,6 +3,7 @@ import type { Finding, FindingDetail, PanelMessage, PluginMessage, Problem, Resu
 const PROBLEMS = {
   deleted: 'This layer was deleted.',
   font: 'The font of this text could not be loaded.',
+  opacity: 'The opacity of this colour can not be kept.',
   refused: 'Figma did not accept the change.',
 } as const satisfies Record<Problem, string>
 

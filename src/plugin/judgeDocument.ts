@@ -47,6 +47,7 @@ export function judgeDocument(
         id,
         name: token?.name ?? 'Unreadable token',
         collectionName: collectionNames.get(token?.collectionKey ?? '') ?? 'Unknown collection',
+        ...(token?.hex && { hex: token.hex }),
       }
     }),
     kinds,

@@ -14,7 +14,7 @@ export type Scope = PageScope | SelectionScope
 
 export type ScopeRequest = 'current' | 'page' | 'selection'
 
-export type Problem = 'deleted' | 'font' | 'refused'
+export type Problem = 'deleted' | 'font' | 'opacity' | 'refused'
 
 export interface Finding {
   id: string
@@ -40,6 +40,7 @@ export interface UnknownToken {
   id: string
   name: string
   collectionName: string
+  hex?: string
 }
 
 export interface Results {

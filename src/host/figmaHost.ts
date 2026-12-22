@@ -77,20 +77,22 @@ function pointedColourIds(value: VariableValue): string[] {
   return 'color' in value && 'id' in value.color ? [value.color.id] : []
 }
 
-function toToken(variable: Variable, collectionKey: string): Token {
+function opaqueHex(value: VariableValue | undefined): string | null {
+  if (typeof value !== 'object' || !('r' in value)) return null
+  return 'a' in value && value.a < 1 ? null : toHex(value)
+}
+
+function toToken(variable: Variable, collection: VariableCollection | undefined): Token {
+  const hex = collection && opaqueHex(variable.valuesByMode[collection.defaultModeId])
   return {
     id: variable.id,
     name: variable.name,
-    collectionKey,
+    collectionKey: collection?.key ?? '',
     isRemote: variable.remote,
     pointsTo: [...new Set(Object.values(variable.valuesByMode).flatMap(pointedColourIds))],
     scopes: [...variable.scopes],
+    ...(hex && { hex }),
   }
-}
-
-function opaqueHex(value: VariableValue): string | null {
-  if (typeof value !== 'object' || !('r' in value)) return null
-  return 'a' in value && value.a < 1 ? null : toHex(value)
 }
 
 function withToken(paints: readonly Paint[] | Mixed, paintIndex: number, variable: Variable): Paint[] {
@@ -141,7 +143,7 @@ async function bindToken(nodes: SeenNodes, target: PaintTarget, tokenId: string)
     if (!(await loadFonts(node, range))) return 'font'
     const fills = withToken(node.getRangeFills(range.start, range.end), target.paintIndex, variable)
     const isWholeText = range.start === 0 && range.end === node.characters.length
-    if (!isWholeText && fills.some(isSeeThrough)) return 'refused'
+    if (!isWholeText && fills.some(isSeeThrough)) return 'opacity'
     await write(fills, (paints) => {
       node.setRangeFills(range.start, range.end, paints)
     })
@@ -173,10 +175,10 @@ export function createFigmaHost(): Host {
         figma.variables.getLocalVariablesAsync('COLOR'),
       ])
       const usedIds = new Set(variables.map(({ variableCollectionId }) => variableCollectionId))
-      const keys = new Map(collections.map(({ id, key }) => [id, key]))
+      const collectionsById = new Map(collections.map((collection) => [collection.id, collection]))
       return {
         collections: collections.filter(({ id }) => usedIds.has(id)).map(({ key, name }) => ({ key, name })),
-        tokens: variables.map((variable) => toToken(variable, keys.get(variable.variableCollectionId) ?? '')),
+        tokens: variables.map((variable) => toToken(variable, collectionsById.get(variable.variableCollectionId))),
       }
     },
     readLibraryToken: async (tokenId) => {
@@ -185,7 +187,7 @@ export function createFigmaHost(): Host {
       const collection = await figma.variables.getVariableCollectionByIdAsync(variable.variableCollectionId)
       if (!collection) return null
       const { key, name } = collection
-      return { collection: { key, name }, token: toToken(variable, key) }
+      return { collection: { key, name }, token: toToken(variable, collection) }
     },
     resolveHexes: async (layerId, tokenIds) => {
       const [variables, node] = await Promise.all([
@@ -229,6 +231,7 @@ export function createFigmaHost(): Host {
     saveChoice: (collectionKey, choice) => figma.clientStorage.setAsync(collectionKey, choice),
     onSelectionChange: (listener) => {
       figma.on('selectionchange', listener)
+      figma.on('currentpagechange', listener)
     },
     onLayersChange: (listener) => {
       const report = ({ nodeChanges }: NodeChangeEvent) => {

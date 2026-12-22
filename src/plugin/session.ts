@@ -33,6 +33,7 @@ export function createSession({ host, send }: SessionOptions): Session {
   let fixedLayerName: string | null = null
   let problem: Problem | null = null
   let madeChoices: CollectionChoices = {}
+  let sentPageName: string | null = null
   let runningCheck: symbol | null = null
   let latestDetail: symbol | null = null
   let lastTurn: Promise<unknown> = Promise.resolve()
@@ -46,7 +47,8 @@ export function createSession({ host, send }: SessionOptions): Session {
   }
 
   function sendReady() {
-    send({ type: 'ready', pageName: host.pageName(), selectedLayers: host.selectedLayerIds().length })
+    sentPageName = host.pageName()
+    send({ type: 'ready', pageName: sentPageName, selectedLayers: host.selectedLayerIds().length })
   }
 
   function chooseTarget(request: ScopeRequest): ScopeTarget {
@@ -247,7 +249,9 @@ export function createSession({ host, send }: SessionOptions): Session {
   }
 
   host.onSelectionChange(() => {
-    send({ type: 'selection', selectedLayers: host.selectedLayerIds().length })
+    const isWaiting = sentPageName !== null && !shown && !runningCheck
+    if (isWaiting && host.pageName() !== sentPageName) sendReady()
+    else send({ type: 'selection', selectedLayers: host.selectedLayerIds().length })
   })
 
   host.onLayersChange(async (layerIds) => {

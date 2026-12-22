@@ -15,6 +15,7 @@ export interface Token {
   isRemote: boolean
   pointsTo: readonly string[]
   scopes: readonly string[]
+  hex?: string
 }
 
 export interface ColourUse {

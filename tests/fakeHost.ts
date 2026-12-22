@@ -31,6 +31,7 @@ export interface FakeToken {
   value: { hex: string } | { tokenId: string }
   scopes?: string[]
   isRemote?: boolean
+  plainHex?: string
 }
 
 export interface FakeHostOptions {
@@ -54,6 +55,7 @@ export interface FakeHost extends Host {
   layer: (layerId: string) => FakeLayer
   document: () => readonly FakeLayer[]
   selectByHand: (layerIds: string[]) => void
+  openPage: (name: string) => void
   editByHand: (layerId: string, edit: (layer: FakeLayer) => void, options?: FakeEdit) => void
   deleteByHand: (layerId: string, options?: FakeEdit) => void
 }
@@ -66,6 +68,7 @@ export function toToken(token: FakeToken): Token {
     isRemote: token.isRemote ?? false,
     pointsTo: 'tokenId' in token.value ? [token.value.tokenId] : [],
     scopes: token.scopes ?? ['ALL_SCOPES'],
+    ...(token.plainHex && { hex: token.plainHex }),
   }
 }
 
@@ -123,7 +126,7 @@ function targetPaints(layer: FakeLayer, target: PaintTarget): FakePaint[] {
 }
 
 export function createFakeHost(options: FakeHostOptions): FakeHost {
-  const { collections = [], tokens = [], pageName = 'Checkout', readCostMs = 0 } = options
+  const { collections = [], tokens = [], readCostMs = 0 } = options
   const tokensById = new Map(tokens.map((token) => [token.id, token]))
   const choices: Record<string, CollectionChoice> = {}
   const selectionListeners: (() => void)[] = []
@@ -135,6 +138,7 @@ export function createFakeHost(options: FakeHostOptions): FakeHost {
   let steps = [copy(current)]
   let selectedIds = options.selectedIds ?? []
   let reads = 0
+  let pageName = options.pageName ?? 'Checkout'
 
   function find(layerId: string): FakeLayer | undefined {
     return flatten(current).find((layer) => layer.id === layerId)
@@ -281,6 +285,11 @@ export function createFakeHost(options: FakeHostOptions): FakeHost {
     document: () => copy(current),
     selectByHand: (layerIds) => {
       selectedIds = layerIds
+      for (const listener of selectionListeners) listener()
+    },
+    openPage: (name) => {
+      pageName = name
+      selectedIds = []
       for (const listener of selectionListeners) listener()
     },
     editByHand: (layerId, edit, { isEventLost = false } = {}) => {

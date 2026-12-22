@@ -97,6 +97,46 @@ describe('a check', () => {
   })
 })
 
+describe('not classified tokens', () => {
+  it('carry their colour when they hold one', async () => {
+    const opened = await openChecked({
+      layers: [{ id: 'a', fills: [{ hex: 'C02F1D', tokenId: 'gone' }] }],
+      tokens: [{ ...highlight, plainHex: 'FFE08A' }],
+    })
+
+    expect(opened.results().unknownTokens).toEqual([
+      { id: highlight.id, name: 'highlight', collectionName: 'Legacy', hex: 'FFE08A' },
+      { id: 'gone', name: 'Unreadable token', collectionName: 'Unknown collection' },
+    ])
+  })
+})
+
+describe('opening another page', () => {
+  it('sends Ready with its name when no results are shown', async () => {
+    const opened = open({ layers: [] })
+    await opened.session.receive({ type: 'open' })
+    opened.host.openPage('Basket')
+    opened.host.selectByHand(['a'])
+
+    expect(opened.messages.slice(1)).toEqual([
+      { type: 'ready', pageName: 'Basket', selectedLayers: 0 },
+      { type: 'selection', selectedLayers: 1 },
+    ])
+  })
+
+  it('leaves a running check and its results on screen', async () => {
+    const opened = open({ ...file, layers: slowPage({ id: 'a', fills: [raw] }), readCostMs: 1 })
+    await opened.session.receive({ type: 'open' })
+    const { finished } = await startCheck(opened)
+    opened.host.openPage('Basket')
+    await finished
+    opened.host.openPage('Account')
+
+    expect(typesOf(opened).filter((type) => type === 'ready')).toHaveLength(1)
+    expect(typesOf(opened).filter((type) => type === 'selection')).toHaveLength(2)
+  })
+})
+
 describe('a check of the selection', () => {
   const layers: FakeLayer[] = [
     { id: 'a', fills: [raw], children: [{ id: 'a1', fills: [raw] }, { id: 'a2', fills: [raw] }] },

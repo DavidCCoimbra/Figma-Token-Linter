@@ -80,15 +80,15 @@ function variable(id: string, properties: object = {}) {
 interface StubOptions {
   pages?: ReturnType<typeof page>[]
   variables?: ReturnType<typeof variable>[]
-  collections?: { id: string; key: string; name: string }[]
+  collections?: { id: string; key: string; name: string; defaultModeId?: string }[]
 }
 
 function openFigma({
   pages = [page('page')],
   variables = [],
-  collections = [{ id: 'collection', key: 'theme-key', name: 'Theme' }],
+  collections = [{ id: 'collection', key: 'theme-key', name: 'Theme', defaultModeId: 'light' }],
 }: StubOptions = {}) {
-  const listeners = new Map<string, () => void>()
+  const listeners = new Map<string, (() => void)[]>()
   const stored = new Map<string, unknown>()
   const nodes = new Map<string, StubNode>()
   const add = (added: StubNode) => {
@@ -106,7 +106,7 @@ function openFigma({
     loadFontAsync: vi.fn(async () => undefined),
     commitUndo: vi.fn(),
     triggerUndo: vi.fn(),
-    on: (type: string, listener: () => void) => listeners.set(type, listener),
+    on: (type: string, listener: () => void) => listeners.set(type, [...(listeners.get(type) ?? []), listener]),
     viewport: { scrollAndZoomIntoView: vi.fn() },
     ui: { resize: vi.fn() },
     clientStorage: {
@@ -125,7 +125,7 @@ function openFigma({
     },
   }
   vi.stubGlobal('figma', figma)
-  return { figma, host: createFigmaHost(), stored, emit: (type: string) => listeners.get(type)?.() }
+  return { figma, host: createFigmaHost(), stored, emit: (type: string) => listeners.get(type)?.forEach((listener) => { listener() }) }
 }
 
 const coloursOf = (...layers: StubNode[]) => openFigma({ pages: [page('page', layers)] }).host.pageLayers().map((layer) => layer.colours())
@@ -222,6 +222,21 @@ describe('reading tokens', () => {
     expect(await Promise.all([host.readLibraryToken('size'), host.readLibraryToken('gone')])).toEqual([null, null])
   })
 
+  it('gives a token its colour when the default mode holds one opaque value', async () => {
+    const { host } = openFigma({
+      variables: [
+        variable('plain', { valuesByMode: { dark: { r: 0, g: 0, b: 0 }, light: green } }),
+        variable('faint', { valuesByMode: { light: { ...green, a: 0.5 } } }),
+        variable('role', { valuesByMode: { light: alias('plain') } }),
+        variable('shared', { remote: true }),
+      ],
+    })
+    const { tokens } = await host.readFileTokens()
+
+    expect(tokens.map(({ id, hex }) => [id, hex])).toEqual([['plain', '0F7A5F'], ['faint', undefined], ['role', undefined]])
+    expect((await host.readLibraryToken('shared'))?.token.hex).toBe('0F7A5F')
+  })
+
   it('resolves colours on the layer, and leaves out see-through and unreadable ones', async () => {
     const resolvesTo = (value: object) => ({ resolveForConsumer: () => ({ value, resolvedType: 'COLOR' }) })
     const { host } = openFigma({
@@ -301,7 +316,7 @@ describe('binding a token', () => {
     const { text, setRangeFills } = textNode('note', [{ characters: 'Leave by', fills: [solid()] }, { characters: ' 5 pm', fills: [solid({ opacity: 0.5 })] }])
     const { host } = openFigma({ pages: [page('page', [text])], variables })
 
-    expect(await host.bindToken({ layerId: 'note', property: 'text', paintIndex: 0, range: { start: 8, end: 13 } }, 'role')).toBe('refused')
+    expect(await host.bindToken({ layerId: 'note', property: 'text', paintIndex: 0, range: { start: 8, end: 13 } }, 'role')).toBe('opacity')
     expect(setRangeFills).not.toHaveBeenCalled()
   })
 
@@ -357,6 +372,16 @@ describe('showing a layer', () => {
 })
 
 describe('following changes', () => {
+  it('reports a new selection and a new page', () => {
+    const { host, emit } = openFigma()
+    const listener = vi.fn()
+    host.onSelectionChange(listener)
+    emit('selectionchange')
+    emit('currentpagechange')
+
+    expect(listener).toHaveBeenCalledTimes(2)
+  })
+
   it('reports changed layers of the current page only', () => {
     const [first, second] = [page('first'), page('second')]
     const { figma, host, emit } = openFigma({ pages: [first, second] })
