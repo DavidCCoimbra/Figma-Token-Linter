@@ -5,6 +5,10 @@ import { createSeenNodes, isReachable, type SeenNodes } from './seenNodes'
 
 export const PANEL_WIDTH = 320
 const COMPONENT_SET_OUTLINE = '9747FF'
+const LIBRARY_TIMEOUT_MS = 60_000
+
+declare function setTimeout(callback: () => void, milliseconds: number): number
+declare function clearTimeout(timer: number): void
 
 type Mixed = typeof figma.mixed
 type AnyTextNode = TextNode | TextPathNode
@@ -112,7 +116,14 @@ function toToken(variable: Variable, collection: VariableCollection | undefined)
 }
 
 async function settle<T>(requests: readonly Promise<T>[]) {
-  const answers = await Promise.allSettled(requests)
+  let timer = 0
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      reject(new Error('Figma took too long to answer'))
+    }, LIBRARY_TIMEOUT_MS)
+  })
+  const answers = await Promise.allSettled(requests.map((request) => Promise.race([request, timeout])))
+  clearTimeout(timer)
   const found = answers.flatMap((answer) => (answer.status === 'fulfilled' ? [answer.value] : []))
   return { found, isComplete: found.length === requests.length }
 }
@@ -124,7 +135,8 @@ async function readLibraries(usedCollectionKeys: readonly string[]): Promise<Lib
   const collectionKeys = new Set([...listed.map(({ key }) => key), ...usedCollectionKeys])
   const contents = await settle([...collectionKeys].map((key) => teamLibrary.getVariablesInLibraryCollectionAsync(key)))
   const colours = contents.found.flat().filter(({ resolvedType }) => resolvedType === 'COLOR')
-  const imported = await settle(colours.map(({ key }) => variables.importVariableByKeyAsync(key)))
+  const colourKeys = new Set(colours.map(({ key }) => key))
+  const imported = await settle([...colourKeys].map((key) => variables.importVariableByKeyAsync(key)))
   const collectionIds = new Set(imported.found.map(({ variableCollectionId }) => variableCollectionId))
   const owners = await settle([...collectionIds].map((id) => variables.getVariableCollectionByIdAsync(id)))
   const ownersById = new Map(owners.found.flatMap((owner) => (owner ? [[owner.id, owner]] : [])))

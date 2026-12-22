@@ -388,6 +388,32 @@ describe('reading libraries', () => {
 
     expect([idsOf(found), found.isComplete]).toEqual([['surface'], false])
   })
+
+  it('is not complete when the collection of a token can not be loaded', async () => {
+    const { figma, host } = openFigma({ collections, libraries: [brand] })
+    figma.variables.getVariableCollectionByIdAsync.mockRejectedValueOnce(new Error('Offline'))
+
+    expect((await host.readLibraries([])).isComplete).toBe(false)
+  })
+
+  it('gives a token once when two collections list it', async () => {
+    const extended: StubLibrary = { ...brand, key: 'extended', name: 'Extended' }
+    const { host } = openFigma({ collections, libraries: [brand, extended] })
+
+    expect(idsOf(await host.readLibraries([]))).toEqual(['danger', 'link'])
+  })
+
+  it('goes on without a token that never arrives', async () => {
+    vi.useFakeTimers()
+    const { figma, host } = openFigma({ collections, libraries: [brand] })
+    figma.variables.importVariableByKeyAsync.mockReturnValueOnce(new Promise(() => undefined))
+    const reading = host.readLibraries([])
+    await vi.advanceTimersByTimeAsync(60_000)
+    const found = await reading
+    vi.useRealTimers()
+
+    expect([idsOf(found), found.isComplete]).toEqual([['link'], false])
+  })
 })
 
 describe('finding a layer that was deleted', () => {
