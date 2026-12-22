@@ -21,6 +21,7 @@ describe('ActionsBar', () => {
     const wrapper = mount(ActionsBar, { props: { ...props, fixedLayerName: 'Pay button' } })
 
     expect(wrapper.text()).toContain('Fixed Pay button')
+    expect(wrapper.find('[title="Fixed Pay button"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="unclassified-link"]').exists()).toBe(false)
     expect(wrapper.vm.focusUnclassified()).toBe(false)
   })

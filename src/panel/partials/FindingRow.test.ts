@@ -16,6 +16,10 @@ describe('FindingRow', () => {
     expect(mountRow({ words: ' 5 pm', tokenName: null, hex: '1B1E25' }).text()).toBe('Layer a“5 pm”1B1E25')
   })
 
+  it('lets the layer name set its own direction', () => {
+    expect(mountRow({ layerName: 'שם השכבה' }).get('[title="שם השכבה"]').attributes('dir')).toBe('auto')
+  })
+
   it('marks the selected finding and the tab stop', () => {
     expect(mountRow({}, { isSelected: true, isTabStop: true }).attributes()).toMatchObject({ 'aria-current': 'true', tabindex: '0' })
     expect(mountRow().attributes()).toMatchObject({ 'aria-current': 'false', tabindex: '-1' })

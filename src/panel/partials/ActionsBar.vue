@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useTemplateRef } from 'vue'
+import { computed, useTemplateRef } from 'vue'
 import { FIX_ACTION_LABELS, type FixAction } from '../fixAction'
 import { formatCount } from '../words'
 import PanelButton from './PanelButton.vue'
@@ -18,6 +18,7 @@ interface Emits {
 const { unclassifiedCount, fixedLayerName, action } = defineProps<Props>()
 const emit = defineEmits<Emits>()
 
+const fixedText = computed(() => (fixedLayerName === null ? '' : `Fixed ${fixedLayerName}`))
 const link = useTemplateRef<HTMLButtonElement>('link')
 
 defineExpose({
@@ -30,7 +31,7 @@ defineExpose({
 
 <template>
   <footer class="actions">
-    <p class="fixed" role="status">{{ fixedLayerName === null ? '' : `Fixed ${fixedLayerName}` }}</p>
+    <p class="fixed" role="status" :title="fixedText">{{ fixedText }}</p>
     <button
       v-if="fixedLayerName === null && unclassifiedCount > 0"
       ref="link"

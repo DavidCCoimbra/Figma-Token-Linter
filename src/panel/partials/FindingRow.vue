@@ -31,9 +31,9 @@ const emit = defineEmits<Emits>()
     >
       <PanelIcon :name="finding.property" />
       <span class="layer">
-        <span class="name" :title="finding.layerName">{{ finding.layerName }}</span>
+        <span class="name" dir="auto" :title="finding.layerName">{{ finding.layerName }}</span>
         <span v-if="finding.words === null" class="property">{{ PROPERTY_LABELS[finding.property] }}</span>
-        <span v-else class="words" :title="finding.words">{{ quote(finding.words) }}</span>
+        <span v-else class="words" dir="auto" :title="finding.words">{{ quote(finding.words) }}</span>
       </span>
       <ColourSwatch :hex="finding.hex" />
       <TokenName class="token" :name="finding.tokenName ?? finding.hex" />

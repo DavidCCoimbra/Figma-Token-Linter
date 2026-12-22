@@ -58,7 +58,7 @@ watch(
 <template>
   <section class="detail" aria-label="Selected finding">
     <header class="head">
-      <h2 class="name" :title="finding.layerName">{{ finding.layerName }}</h2>
+      <h2 class="name" dir="auto" :title="finding.layerName">{{ finding.layerName }}</h2>
       <p class="state">
         <span class="property">
           {{ PROPERTY_LABELS[finding.property] }}, {{ detail?.problem === 'deleted' ? 'was' : 'now' }}

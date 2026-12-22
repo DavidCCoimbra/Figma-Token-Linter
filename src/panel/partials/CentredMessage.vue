@@ -8,7 +8,7 @@ const { title } = defineProps<Props>()
 
 <template>
   <section class="centred">
-    <h1 class="title">{{ title }}</h1>
+    <h1 class="title" :title="title">{{ title }}</h1>
     <slot />
   </section>
 </template>
