@@ -10,7 +10,7 @@
 
 Here a token is a colour variable in Figma. A **base token** names a colour. A **role token** says what the colour is for.
 
-A button filled with `green/600` looks the same as one filled with `action/primary`. Only the second one follows when you change what your primary action looks like. The first counts as "using a token", so it is easy to miss.
+A button filled with `green/600` looks the same as one filled with `action/primary`. Only the second one follows when you change what your primary action looks like. The first is easy to miss, because it does use a token.
 
 ![The same green button twice. Before, its fill is green/600. After, its fill is action/primary.](docs/media/before-after.png)
 
@@ -38,7 +38,7 @@ Try it on a copy of your file first. If you have no file to try, [draw the sampl
 
 The refresh button at the top right checks the same layers again. To check something else, open the menu at the top left and choose the page or your selection.
 
-Nothing in your file changes until you click **Apply**. The plugin makes no network calls: Figma loads the library tokens.
+Nothing in your file changes until you click **Apply**. The plugin makes no network calls. When it needs tokens from a library, Figma loads them.
 
 ## What it finds
 
@@ -57,7 +57,7 @@ If no role token in the file has the colour, the plugin looks in the libraries a
 
 ### It says why, and offers the closest token
 
-If the libraries have no match either, the plugin tells you why: no token has the colour, or only a base token does. When a role token is so close that you would hardly see the difference, it shows both colours. Applying that one changes the colour slightly, so it is never chosen for you.
+If the libraries have no match either, the plugin tells you why: no token has the colour, only a base token does, or the token that has it [isn't classified](#how-it-tells-base-from-role). When a role token is so close that you would hardly see the difference, it shows both colour values. Applying that one changes the colour slightly, so it is never chosen for you.
 
 ![A yellow notice uses FFEFC0. The plugin says no role token has this colour, and offers surface/notice, FFF0C2, as very close.](docs/media/close-colour.gif)
 
@@ -65,9 +65,9 @@ The plugin never creates or edits tokens. If one is missing, you decide whether 
 
 ## How it tells base from role
 
-A token that points to another token is a role token. A token that others point to, or whose name ends in a number such as `600`, is a base token.
+A token that points to another token is a role token. A token that others point to, or whose name ends in a number of two to four digits, as in `green/600`, is a base token.
 
-When neither is true, the token is counted as **not classified** and never reported. To sort those yourself, click the **Token collections** button at the top right and set a whole collection to **Base** or **Role**.
+When neither is true, the token is counted as **not classified** and never reported. To sort those yourself, click the **Token collections** button at the top right, or **not classified** at the bottom, and set a whole collection to **Base** or **Role**.
 
 ![The colour of a price tag belongs to offer/highlight, which isn't classified. Setting its collection, Campaign, to Role turns the token into a suggestion, ready to apply.](docs/media/sort-tokens.gif)
 
@@ -76,6 +76,7 @@ When neither is true, the token is counted as **not classified** and never repor
 - It checks colours only. Spacing, type and corner radius are not checked.
 - It fixes one finding at a time, and checks one page or selection at a time.
 - It searches libraries only when the file has no role token with the same colour. A library must be added to the file, and you need access to it. Figma's own kits, such as Simple Design System, are searched only when a layer you check already uses one of their tokens.
+- It never suggests a token whose colour is partly transparent.
 - It skips gradients, images, shadows and other effects, hidden layers inside instances, and vectors with a different fill for each region.
 
 ## Help and contributing

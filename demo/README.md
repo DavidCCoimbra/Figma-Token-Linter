@@ -4,6 +4,8 @@
 
 `figma-sample` is a small plugin that draws Tarnline, a made-up train ticket app: a cover, a design system page and five screens. Six colours on the "Review and pay" screen and three on the "Lakes weekend" screen are wrong on purpose.
 
+[Install Token linter](../README.md#install) first. Then:
+
 1. Download this repository: on its [GitHub page](https://github.com/DavidCCoimbra/Figma-Token-Linter), click **Code > Download ZIP**, then unzip it.
 2. In the Figma desktop app, create a new design file. The plugin stops if the file already has layers, pages, variables or text styles.
 3. Go to **Plugins > Development > Import plugin from manifest…** and choose `demo/figma-sample/manifest.json` in the unzipped folder.
@@ -21,7 +23,7 @@ It finds six:
 | Order total | `10242B` | Raw colour |
 | Refund notice | `FFF0C2` | Raw colour |
 
-The "Offers" page has three more, all raw colours that no role token in the file has:
+The "Offers" page, which holds the "Lakes weekend" screen, has three more, all raw colours that no role token in the file has:
 
 | Layer | Uses now | What the plugin says |
 |---|---|---|
@@ -29,9 +31,9 @@ The "Offers" page has three more, all raw colours that no role token in the file
 | Seats badge | `14AE5C` | No role token has it, unless a library does. See below |
 | Deadline notice | `FFEFC0` | `surface/notice` is very close |
 
-To see a library match for the seats badge, add Figma's Simple Design System to the file: open **Assets > Libraries**, add it, and drag one of its tags into the badge. It has a token with that green. The plugin finds one of Figma's own kits only when a layer you check uses it, so the tag has to be inside what you check.
+To see a library match for the seats badge, add Figma's Simple Design System to the file: open **Assets > Libraries**, add it, and drag one of its tags into the badge. The kit has a token with that green. The tag has to be inside the badge because the plugin searches Figma's own kits only when a layer you check uses one of their tokens.
 
-To put the mistakes back, run the sample plugin again. It redraws the whole file and deletes anything you added to it.
+To put the mistakes back, run the sample plugin again. It redraws the file, and deletes every page, layer, variable and text style that was in it.
 
 ## The launch images
 
@@ -39,7 +41,7 @@ To put the mistakes back, run the sample plugin again. It redraws the whole file
 
 The captures are the Figma window at 1691 × 1138, dark for the clips. `dark-0` to `dark-5` make the main clip, in this order: Pay button selected, plugin open with nothing selected, after **Check page**, Pay button picked, after **Apply**, Pay button selected again. The light one is for the cover and the social preview. `library-*`, `close-*` and `sort-*` make the other three clips, each with one layer of the "Offers" page selected: the seats badge with a "Sale" tag in it, the deadline notice and the price tag. The account picture and connection status are covered.
 
-To draw them again you need ffmpeg, and the packages and Chromium from [CONTRIBUTING.md](../CONTRIBUTING.md):
+To draw them again you need ffmpeg, and the packages and Chromium from [CONTRIBUTING.md](../CONTRIBUTING.md). Run these from the top folder of the repository:
 
 ```bash
 pnpm exec playwright test -c demo/playwright.config.ts

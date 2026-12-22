@@ -20,9 +20,9 @@ pnpm install
 pnpm build
 ```
 
-In Figma, open a design file, go to **Plugins > Development > Import plugin from manifest…** and choose `manifest.json` in this folder. After a change, run `pnpm build` and open the plugin again.
+In Figma, open a design file, go to **Plugins > Development > Import plugin from manifest…** and choose `manifest.json` in this folder. Then open **Plugins > Development > Token linter**. After a change, run `pnpm build` and open the plugin again.
 
-[The sample file](demo/README.md) gives you a file with six known mistakes to test on.
+[The sample file](demo/README.md) gives you a file with nine known mistakes to test on.
 
 ## Check it
 
