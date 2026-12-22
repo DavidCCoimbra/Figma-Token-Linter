@@ -28,7 +28,7 @@ const isOpen = shallowRef(false)
 const opensUpwards = shallowRef(false)
 
 function choosableItems() {
-  return [...(menu.value?.querySelectorAll<HTMLButtonElement>('button:not(:disabled)') ?? [])]
+  return [...(menu.value?.querySelectorAll<HTMLButtonElement>('button:not([aria-disabled="true"])') ?? [])]
 }
 
 async function open() {
@@ -53,9 +53,10 @@ function toggle() {
   else void open()
 }
 
-function choose(chosen: Value) {
+function choose(item: MenuItem<Value>) {
+  if (item.isDisabled) return
   close()
-  emit('click:item', chosen)
+  emit('click:item', item.value)
 }
 
 function handleKeydown(event: KeyboardEvent) {
@@ -102,7 +103,7 @@ watch(isOpen, (isNowOpen, _wasOpen, onCleanup) => {
       :aria-expanded="isOpen"
       @click="toggle"
     >
-      <span class="label">{{ label }}</span>
+      <span class="label" dir="auto" :title="label">{{ label }}</span>
       <PanelIcon name="chevron" />
     </button>
     <div
@@ -123,9 +124,9 @@ watch(isOpen, (isNowOpen, _wasOpen, onCleanup) => {
         role="menuitemradio"
         tabindex="-1"
         :aria-checked="item.value === value"
-        :disabled="item.isDisabled"
+        :aria-disabled="item.isDisabled"
         :data-testid="item.testId"
-        @click="choose(item.value)"
+        @click="choose(item)"
       >
         {{ item.label }}
         <PanelIcon v-if="item.value === value" name="check" />
@@ -227,7 +228,7 @@ watch(isOpen, (isNowOpen, _wasOpen, onCleanup) => {
   background: var(--surface-selected);
 }
 
-.item:disabled {
+.item[aria-disabled='true'] {
   color: var(--text-muted);
   background: none;
 }

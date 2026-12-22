@@ -62,6 +62,23 @@ describe('MenuButton', () => {
     expect(wrapper.emitted('click:item')).toBeUndefined()
   })
 
+  it('ignores a click on an unavailable item', async () => {
+    const { wrapper, get, isOpen } = await openMenu()
+    await get('base').trigger('click')
+
+    expect(isOpen()).toBe(true)
+    expect(wrapper.emitted('click:item')).toBeUndefined()
+  })
+
+  it('keeps the focus when the focused item becomes unavailable', async () => {
+    const { wrapper, get, isOpen } = await openMenu()
+    await wrapper.setProps({ items: items.map((item) => ({ ...item, isDisabled: item.value !== 'auto' })) })
+    expect(focused()).toBe('role')
+    await get('role').trigger('keydown', { key: 'Escape' })
+
+    expect([isOpen(), focused()]).toEqual([false, 'trigger'])
+  })
+
   it('closes on a press outside, not on one inside', async () => {
     const { get, isOpen } = await openMenu()
     await get('role').trigger('pointerdown')

@@ -102,6 +102,23 @@ describe('focus after a fix', () => {
 })
 
 describe('results that nobody asked for', () => {
+  it('move the focus to the finding that is now selected when its control is gone', async () => {
+    const { wrapper, post } = await openPanel(results(), detail('a'))
+    wrapper.find<HTMLElement>('[data-testid="suggestion"]').element.focus()
+    await post(results({ findings: withoutA, selectedId: 'b' }), detail('b'))
+
+    expect(focused()?.textContent).toContain('Layer b')
+  })
+
+  it('do not take the focus when the panel does not have it', async () => {
+    const { wrapper, post } = await openPanel(results(), detail('a'))
+    wrapper.find<HTMLElement>('[data-testid="suggestion"]').element.focus()
+    vi.spyOn(document, 'hasFocus').mockReturnValue(false)
+    await post(results({ findings: withoutA, selectedId: 'b' }), detail('b'))
+
+    expect(focused()).toBe(document.body)
+  })
+
   it('leave the focus where it is', async () => {
     const { post, find } = await openPanel(results({ findings: withoutA }), detail('b'))
     find('check-again-button').element.focus()

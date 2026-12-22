@@ -42,11 +42,13 @@ async function handleMessage(message: PluginMessage) {
   const isFixOver = message.type === 'results' || (message.type === 'detail' && message.detail.problem !== null)
   const button = isFixOver ? fixStartedFrom : null
   const isFocusWaiting = button !== null && [button, document.body].includes(document.activeElement ?? document.body)
+  const focused = document.activeElement
   if (isFixOver) fixStartedFrom = null
   receive(message)
-  if (!isFocusWaiting) return
   await nextTick()
-  if (message.type === 'results' || !button.isConnected) await focusFindings()
+  const isNextWaiting = isFocusWaiting && message.type === 'results'
+  const isFocusLost = document.hasFocus() && document.activeElement === document.body && !focused?.isConnected
+  if (isNextWaiting || isFocusLost) await focusFindings()
 }
 
 async function focusFindings() {
@@ -116,7 +118,7 @@ async function closeCollections() {
         :selected-id="stage.results.selectedId"
         @click:finding="select"
       />
-      <NothingToFix v-else :checked-layers="stage.results.checkedLayers" />
+      <NothingToFix v-else :scope="stage.results.scope" :checked-layers="stage.results.checkedLayers" />
       <SectionDetail
         v-if="selectedFinding"
         :finding="selectedFinding"

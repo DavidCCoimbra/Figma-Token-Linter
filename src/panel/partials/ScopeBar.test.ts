@@ -21,7 +21,7 @@ describe('ScopeBar', () => {
   it('offers the selection only when layers are selected', async () => {
     const { wrapper, get } = mountBar()
     await get('scope-button').trigger('click')
-    expect(get('scope-selection').attributes()).toHaveProperty('disabled')
+    expect(get('scope-selection').attributes('aria-disabled')).toBe('true')
     await wrapper.setProps({ selectedLayers: 1 })
     expect(get('scope-selection').text()).toBe('Current selection, 1 layer')
     await get('scope-selection').trigger('click')
