@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { makeDetail, makeFinding, makeResults, makeSuggestion } from '../../../tests/panelSamples'
+import { legacyCollection, makeDetail, makeFinding, makeResults, makeSuggestion } from '../../../tests/panelSamples'
 import type { FindingDetail, Results } from '../../messages'
 import { usePanelState } from './usePanelState'
 
@@ -38,6 +38,23 @@ describe('usePanelState', () => {
 
     expect(selectedFinding.value?.id).toBe('b')
     expect(results()?.fixedLayerName).toBeNull()
+  })
+
+  it('takes new collections without changing the rest', () => {
+    const { results, detail, receive } = openResults({ fixedLayerName: 'Pay button' })
+    const before = [results(), detail.value]
+    const found = { ...legacyCollection, key: 'brand', name: 'Theme (Brand kit)' }
+    receive({ type: 'collections', collections: [legacyCollection, found] })
+
+    expect([results(), detail.value]).toEqual([{ ...before[0], collections: [legacyCollection, found] }, before[1]])
+  })
+
+  it('ignores collections that arrive during a check', () => {
+    const { stage, receive } = openResults()
+    receive({ type: 'progress', scope: { kind: 'page', name: 'Checkout' }, checked: 1, total: 2 })
+    receive({ type: 'collections', collections: [legacyCollection] })
+
+    expect(stage.value.status).toBe('checking')
   })
 
   it('forgets the fixed layer when the next fix fails', () => {

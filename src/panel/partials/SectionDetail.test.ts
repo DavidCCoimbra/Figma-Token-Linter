@@ -64,7 +64,47 @@ describe('SectionDetail', () => {
   })
 
   it('says when the file has no colour tokens', () => {
-    expect(mountDetail({ detail: { suggestions: [] }, hasColourTokens: false }).text()).toContain('No colour tokens to suggest')
+    const text = mountDetail({ detail: { suggestions: [] }, hasColourTokens: false }).text()
+
+    expect(text).toContain('No colour tokens to suggest')
+    expect(text).toContain('in this file or its libraries')
+  })
+
+  it('does not say there are no colour tokens when a library could not be searched', () => {
+    const text = mountDetail({ detail: { suggestions: [], librarySearch: 'failed' }, hasColourTokens: false }).text()
+
+    expect(text).not.toContain('No colour tokens')
+    expect(text).toContain("Some libraries couldn't be searched.")
+  })
+
+  it.each([true, false])('says that it searches, whether the file has colour tokens or not (%s)', (hasColourTokens) => {
+    const text = mountDetail({ detail: { suggestions: [], librarySearch: 'running' }, hasColourTokens }).text()
+
+    expect(text).toContain('Searching libraries')
+    expect(text).not.toMatch(/No role token|No colour tokens/)
+  })
+
+  it.each<[string, Partial<FindingDetail>, boolean, string]>([
+    ['one match', { suggestions: [closest] }, true, '1 suggested token'],
+    ['no match', { suggestions: [], gap: { owner: null, closest: null } }, true, 'No role token has this colour'],
+    ['a failed search', { suggestions: [], librarySearch: 'failed' }, false, "No role token has this colour. Some libraries couldn't be searched. Check again to retry."],
+    ['no colour tokens', { suggestions: [] }, false, 'No colour tokens to suggest'],
+  ])('announces the end of a search with %s, once', async (_, answer, hasColourTokens, announced) => {
+    const wrapper = mountDetail({ detail: { suggestions: [], librarySearch: 'running' }, hasColourTokens })
+    const status = wrapper.get('[data-testid="search-answer"]')
+    expect([status.attributes('role'), status.text()]).toEqual(['status', ''])
+    await wrapper.setProps({ detail: makeDetail('a', answer) })
+    expect(status.text()).toBe(announced)
+    await wrapper.setProps({ finding: makeFinding('b'), detail: makeDetail('b') })
+
+    expect(status.text()).toBe('')
+  })
+
+  it('announces nothing when another colour is selected during a search', async () => {
+    const wrapper = mountDetail({ detail: { suggestions: [], librarySearch: 'running' } })
+    await wrapper.setProps({ finding: makeFinding('b'), detail: makeDetail('b') })
+
+    expect(wrapper.get('[data-testid="search-answer"]').text()).toBe('')
   })
 
   it('says when the layer was deleted, in the past tense', () => {

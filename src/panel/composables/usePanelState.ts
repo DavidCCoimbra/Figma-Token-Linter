@@ -84,6 +84,9 @@ export function usePanelState(): UsePanelStateReturn {
       case 'detail':
         showDetail(message.detail)
         break
+      case 'collections':
+        changeResults({ collections: message.collections })
+        break
     }
   }
 

@@ -13,6 +13,12 @@ export const FAILURE_REASONS = {
   refused: "Figma didn't allow this change.",
 } as const satisfies Record<Exclude<Problem, 'deleted'>, string>
 
+export const NO_MATCH_TITLE = 'No role token has this colour'
+
+export const FAILED_LIBRARIES_NOTE = "Some libraries couldn't be searched. Check again to retry."
+
+export const NO_TOKENS_TITLE = 'No colour tokens to suggest'
+
 export function formatCount(count: number): string {
   return count.toLocaleString('en-US')
 }
