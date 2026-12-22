@@ -17,12 +17,12 @@ const states = [
   {
     name: '7 No matching token',
     gap: { owner: null, closest: null },
-    text: "Choose one yourself in Figma's Fill panel, or add a token for it and check again. Library tokens that these layers don't use weren't searched.",
+    text: "Choose one yourself in Figma's Fill panel, or add a token for it and check again.",
   },
   {
     name: '18 Only a base token has it',
     gap: { owner: { name: 'amber/100', kind: 'base', collectionName: 'Palette' }, closest: null },
-    text: "amber/100 has it, but it's a base token. Add a role token that points to it, then check again. Library tokens that these layers don't use weren't searched.",
+    text: "amber/100 has it, but it's a base token. Add a role token that points to it, then check again.",
   },
   {
     name: '19 A token not classified has it',

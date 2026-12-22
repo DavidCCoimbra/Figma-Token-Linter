@@ -95,7 +95,7 @@ const states: PanelState[] = [
       sample.results({ findings: sample.rawFindings, selectedId: sample.total.id, collections: [], unknownTokens: [] }),
       sample.detail(sample.total.id, []),
     ],
-    texts: ['5 findings', ...rawTexts, 'Text, now 1B1E25', 'No colour tokens to suggest', "The plugin can't find any colour variables in this file. Add some to this file, then check again."],
+    texts: ['5 findings', ...rawTexts, 'Text, now 1B1E25', 'No colour tokens to suggest', "The plugin can't find any colour variables in this file or its libraries. Add some, then check again."],
     actions: ['check-again-button'],
     absent: ['Base tokens', 'not classified'],
   },
