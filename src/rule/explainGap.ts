@@ -15,7 +15,7 @@ function findOwner({ tokens, kinds, use, hexByTokenId, collectionNames }: GapInp
   return first?.owner ?? null
 }
 
-function findClosest({ tokens, kinds, use, hexByTokenId }: GapInput): Suggestion | null {
+function findClosest({ tokens, kinds, use, hexByTokenId, collectionNames }: GapInput): Suggestion | null {
   const { property } = use
   const usedToken = tokens.find(({ id }) => id === use.tokenId)
   const [closest] = tokens
@@ -29,7 +29,9 @@ function findClosest({ tokens, kinds, use, hexByTokenId }: GapInput): Suggestion
     .sort((a, b) => a.distance - b.distance || compareFit(a.token, b.token, { property, usedToken }))
   if (!closest) return null
   const { token, hex } = closest
-  return { tokenId: token.id, name: token.name, hex, reason: `${hex} instead of ${use.hex}` }
+  const isNameShared = tokens.some(({ id, name }) => id !== token.id && name === token.name && kinds.get(id) === 'role')
+  const collectionName = isNameShared ? collectionNames.get(token.collectionKey) : undefined
+  return { tokenId: token.id, name: token.name, hex, reason: `${hex} instead of ${use.hex}`, ...(collectionName && { collectionName }) }
 }
 
 export function explainGap(input: GapInput): Gap {

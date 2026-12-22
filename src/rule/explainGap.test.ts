@@ -109,7 +109,8 @@ describe('the closest token', () => {
 
   it.each([
     ['FFFFFF', 'FAFAFA', true],
-    ['FFFFFF', 'F5F5F5', false],
+    ['FFFFFF', 'F9F9F9', true],
+    ['FFFFFF', 'F8F8F8', false],
     ['000000', '020202', true],
     ['C02F1D', 'C62828', false],
   ])('for %s and %s: %s', (hex, shown, isOffered) => {

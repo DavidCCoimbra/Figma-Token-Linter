@@ -129,6 +129,19 @@ describe('a colour with no suggestion', () => {
     expect(detail().gap).toEqual({ owner: { name: 'highlight', kind: 'unknown', collectionName: 'Legacy' }, closest: null })
   })
 
+  it('says which collection a close token is in when another role token has its name', async () => {
+    const notices = ['theme', 'legacy'].map((collectionKey) => ({
+      id: `notice-${collectionKey}`,
+      name: 'surface/notice',
+      collectionKey,
+      value: { tokenId: 'amber' },
+    }))
+    const amber = { id: 'amber', name: 'amber/50', collectionKey: 'palette', value: { hex: 'FFE18C' } }
+    const { detail } = await openChecked({ ...lone, tokens: [amber, ...notices] })
+
+    expect(detail().gap?.closest).toMatchObject({ tokenId: 'notice-theme', collectionName: 'Theme' })
+  })
+
   it('keeps its explanation next to the reason a fix failed', async () => {
     const amber = { id: 'amber', name: 'amber/50', collectionKey: 'palette', value: { hex: 'FFE18C' } }
     const notice = { id: 'notice', name: 'surface/notice', collectionKey: 'theme', value: { tokenId: amber.id } }
