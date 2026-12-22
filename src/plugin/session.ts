@@ -1,6 +1,6 @@
 import type { Host } from '../host/host'
-import type { Finding, PanelMessage, PluginMessage, Problem, ScopeRequest } from '../messages'
-import { suggestTokens } from '../rule'
+import type { Finding, FindingDetail, PanelMessage, PluginMessage, Problem, ScopeRequest } from '../messages'
+import { explainGap, suggestTokens } from '../rule'
 import type { CollectionChoice, CollectionChoices } from '../rule/types'
 import { chooseSelected } from './chooseSelected'
 import type { ScopeTarget } from './findLayers'
@@ -115,7 +115,22 @@ export function createSession({ host, send }: SessionOptions): Session {
     ])
     if (latestDetail !== thisDetail) return
     const suggestions = nameSharedTokens(suggestTokens({ tokens, choices, use, hexByTokenId }), checked)
-    send({ type: 'detail', detail: { findingId: finding.id, suggestions, problem: shownProblem, ...(style && { style }) } })
+    const detail: FindingDetail = { findingId: finding.id, suggestions, problem: shownProblem, ...(style && { style }) }
+    if (suggestions.length > 0) {
+      send({ type: 'detail', detail })
+      return
+    }
+    const otherIds = tokens.filter(({ id }) => kinds.get(id) !== 'role').map(({ id }) => id)
+    const otherHexes = await host.resolveHexes(use.layerId, otherIds)
+    if (latestDetail !== thisDetail) return
+    const gap = explainGap({
+      tokens,
+      kinds,
+      use,
+      hexByTokenId: new Map([...hexByTokenId, ...otherHexes]),
+      collectionNames: new Map(checked.collections.map(({ key, name }) => [key, name])),
+    })
+    send({ type: 'detail', detail: { ...detail, gap } })
   }
 
   async function check(request: ScopeRequest) {

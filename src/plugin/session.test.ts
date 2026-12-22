@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createFakeHost, type FakeHostOptions, type FakeLayer } from '../../tests/fakeHost'
 import { openSession } from '../../tests/openSession'
-import { actionPrimary, collections, green600, highlight, surfaceSuccess, textLink, tokens } from '../../tests/samples'
+import { actionPrimary, collections, green600, green700, highlight, surfaceSuccess, textLink, tokens } from '../../tests/samples'
 import type { Layer } from '../host/host'
 import type { ScopeRequest } from '../messages'
 
@@ -111,6 +111,58 @@ describe('a check', () => {
 
     expect(opened.results().findings).toEqual([])
     expect(opened.results().unknownTokens.map(({ id }) => id)).toEqual([highlight.id, 'gone'])
+  })
+})
+
+describe('a colour with no suggestion', () => {
+  const lone = { layers: [{ id: 'a', fills: [{ hex: 'FFE08A' }] }] }
+
+  it('is explained with the tokens that are not roles, resolved only then', async () => {
+    const { host, session, detail } = open({ ...file, ...lone })
+    const resolveHexes = vi.spyOn(host, 'resolveHexes')
+    await session.receive({ type: 'check', scope: 'current' })
+
+    expect(resolveHexes.mock.calls).toEqual([
+      ['a', [actionPrimary.id, textLink.id, surfaceSuccess.id]],
+      ['a', [green600.id, green700.id, highlight.id]],
+    ])
+    expect(detail().gap).toEqual({ owner: { name: 'highlight', kind: 'unknown', collectionName: 'Legacy' }, closest: null })
+  })
+
+  it('keeps its explanation next to the reason a fix failed', async () => {
+    const amber = { id: 'amber', name: 'amber/50', collectionKey: 'palette', value: { hex: 'FFE18C' } }
+    const notice = { id: 'notice', name: 'surface/notice', collectionKey: 'theme', value: { tokenId: amber.id } }
+    const { session, detail, findingOn } = await openChecked({
+      layers: [{ id: 'a', fills: [{ hex: 'FFE08A' }], bindOutcome: 'opacity' }],
+      tokens: [amber, notice],
+    })
+    await session.receive({ type: 'apply', findingId: findingOn('a'), tokenId: notice.id })
+
+    expect(detail()).toMatchObject({ problem: 'opacity', gap: { closest: { tokenId: notice.id } } })
+  })
+
+  it('sends no late explanation once another finding is selected', async () => {
+    const { host, session, messages, findingOn } = await openChecked({
+      layers: [...lone.layers, { id: 'b', fills: [{ hex: '0F7A5F' }] }],
+    })
+    const { resolveHexes } = host
+    host.resolveHexes = async (layerId, tokenIds) => {
+      if (tokenIds.includes(highlight.id)) await settle()
+      return resolveHexes(layerId, tokenIds)
+    }
+    const before = messages.length
+    await Promise.all(['a', 'b'].map((layerId) => session.receive({ type: 'select', findingId: findingOn(layerId) })))
+
+    const details = messages.slice(before).filter((message) => message.type === 'detail')
+    expect(details.map(({ detail }) => detail.findingId)).toEqual([findingOn('b')])
+  })
+
+  it('has no explanation when its layer was deleted', async () => {
+    const { host, session, detail, findingOn } = await openChecked(lone)
+    host.deleteByHand('a', { isEventLost: true })
+    await session.receive({ type: 'select', findingId: findingOn('a') })
+
+    expect(detail()).toEqual({ findingId: findingOn('a'), suggestions: [], problem: 'deleted' })
   })
 })
 

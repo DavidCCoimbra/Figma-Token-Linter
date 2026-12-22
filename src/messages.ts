@@ -1,4 +1,4 @@
-import type { CollectionChoice, ColourProperty, MistakeKind, Suggestion } from './rule/types'
+import type { CollectionChoice, ColourProperty, Gap, MistakeKind, Suggestion } from './rule/types'
 
 export interface PageScope {
   kind: 'page'
@@ -63,6 +63,7 @@ export interface FindingDetail {
   suggestions: readonly Suggestion[]
   problem: Problem | null
   style?: ColourStyle
+  gap?: Gap | undefined
 }
 
 export type PluginMessage =
