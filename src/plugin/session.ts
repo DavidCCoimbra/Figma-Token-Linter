@@ -1,6 +1,7 @@
-import type { Host } from '../host/host'
-import type { Finding, FindingDetail, PanelMessage, PluginMessage, Problem, ScopeRequest } from '../messages'
+import type { FileTokens, Host } from '../host/host'
+import type { CollectionSummary, Finding, FindingDetail, PanelMessage, PluginMessage, Problem, ScopeRequest } from '../messages'
 import { explainGap, suggestTokens } from '../rule'
+import { classifyTokens } from '../rule/classifyTokens'
 import type { CollectionChoice, CollectionChoices } from '../rule/types'
 import { chooseSelected } from './chooseSelected'
 import type { ScopeTarget } from './findLayers'
@@ -9,6 +10,7 @@ import { nameSharedTokens } from './nameSharedTokens'
 import { isSameColour, readColours } from './readColours'
 import { readDocument, type CheckedDocument } from './readDocument'
 import { rereadLayers } from './rereadLayers'
+import { addLibraries, searchLibraries, summariseLibraries, type FoundLibraries } from './searchLibraries'
 
 interface SessionOptions {
   host: Host
@@ -20,6 +22,19 @@ export interface Session {
 }
 
 type NeedsDetail = boolean
+
+interface LibrarySearch {
+  answer: Promise<FoundLibraries>
+  isOver: boolean
+}
+
+interface DescribeOptions {
+  finding: Finding
+  document: CheckedDocument
+  judgement: Judgement
+  shownProblem: Problem | null
+  isStale: () => boolean
+}
 
 function isSameJudgement(before: Judgement, after: Judgement) {
   const describe = ({ findings, collections, unknownTokens }: Judgement) =>
@@ -37,6 +52,9 @@ export function createSession({ host, send }: SessionOptions): Session {
   let sentPageName: string | null = null
   let runningCheck: symbol | null = null
   let latestDetail: symbol | null = null
+  let librarySearch: LibrarySearch | null = null
+  let libraries: FoundLibraries | null = null
+  let isSearchShown = false
   let lastTurn: Promise<unknown> = Promise.resolve()
   const watchedLayerIds = new Set<string>()
   const changedDuringCheck = new Set<string>()
@@ -60,13 +78,17 @@ export function createSession({ host, send }: SessionOptions): Session {
   }
 
   function choicesFor(document: CheckedDocument): CollectionChoices {
-    return { ...document.savedChoices, ...madeChoices }
+    return { ...libraries?.savedChoices, ...document.savedChoices, ...madeChoices }
   }
 
   function judge(document: CheckedDocument) {
     const judgement = judgeDocument(document, choicesFor(document))
     for (const { layerId } of judgement.findings) watchedLayerIds.add(layerId)
     return judgement
+  }
+
+  function listCollections(document: CheckedDocument, { collections }: Judgement): readonly CollectionSummary[] {
+    return libraries ? [...collections, ...summariseLibraries(document, libraries, choicesFor(document))] : collections
   }
 
   function findShown(findingId: string | null): Finding | undefined {
@@ -80,7 +102,8 @@ export function createSession({ host, send }: SessionOptions): Session {
 
   function showResults(document: CheckedDocument) {
     const judgement = judge(document)
-    const { findings, collections, unknownTokens } = judgement
+    const { findings, unknownTokens } = judgement
+    const collections = listCollections(document, judgement)
     latestDetail = null
     selectedId = chooseSelected(shown?.findings ?? [], findings, selectedId)
     checkedDocument = document
@@ -92,45 +115,95 @@ export function createSession({ host, send }: SessionOptions): Session {
     })
   }
 
+  function showDetail(detail: FindingDetail) {
+    isSearchShown = detail.librarySearch === 'running'
+    send({ type: 'detail', detail })
+  }
+
+  function startSearch(document: CheckedDocument): LibrarySearch {
+    const search: LibrarySearch = {
+      isOver: false,
+      answer: searchLibraries(host, document)
+        .then((found) => {
+          search.isOver = true
+          if (librarySearch === search) keepLibraries(found)
+          return found
+        })
+        .catch((error: unknown) => {
+          if (librarySearch === search) librarySearch = null
+          throw error
+        }),
+    }
+    return search
+  }
+
+  function keepLibraries(found: FoundLibraries) {
+    libraries = found
+    if (runningCheck || !checkedDocument || !shown) return
+    send({ type: 'collections', collections: listCollections(checkedDocument, shown) })
+  }
+
   async function sendDetail() {
     const finding = findShown(selectedId)
     if (runningCheck || !checkedDocument || !shown || !finding) return
     const thisDetail = Symbol('detail')
     latestDetail = thisDetail
-    const checked = checkedDocument
-    const { tokens, coloursByLayer } = checked
-    const { kinds } = shown
-    const choices = choicesFor(checked)
+    const isStale = () => latestDetail !== thisDetail
     const shownProblem = problem
+    try {
+      await describeFinding({ finding, document: checkedDocument, judgement: shown, shownProblem, isStale })
+    } catch (error) {
+      if (!isStale() && isSearchShown)
+        showDetail({ findingId: finding.id, suggestions: [], problem: shownProblem, librarySearch: 'failed' })
+      throw error
+    }
+  }
+
+  async function describeFinding({ finding, document, judgement, shownProblem, isStale }: DescribeOptions) {
+    const { tokens, coloursByLayer } = document
     const use = coloursByLayer.get(finding.layerId)?.find(({ id }) => id === finding.id)
     if (!use) return
     if (shownProblem === 'deleted') {
-      send({ type: 'detail', detail: { findingId: finding.id, suggestions: [], problem: shownProblem } })
+      showDetail({ findingId: finding.id, suggestions: [], problem: shownProblem })
       return
     }
-    const roleIds = tokens.filter(({ id }) => kinds.get(id) === 'role').map(({ id }) => id)
-    const [hexByTokenId, style] = await Promise.all([
-      host.resolveHexes(use.layerId, roleIds),
+    const roleIds = new Set(tokens.filter(({ id }) => judgement.kinds.get(id) === 'role').map(({ id }) => id))
+    const [roleHexes, style] = await Promise.all([
+      host.resolveHexes(use.layerId, [...roleIds]),
       use.styleId ? host.readStyleName(use.styleId).then((name) => ({ name })) : null,
     ])
-    if (latestDetail !== thisDetail) return
-    const suggestions = nameSharedTokens(suggestTokens({ tokens, choices, use, hexByTokenId }), checked)
+    if (isStale()) return
+    const suggestFrom = (file: FileTokens, hexByTokenId: ReadonlyMap<string, string>) =>
+      nameSharedTokens(suggestTokens({ tokens: file.tokens, choices: choicesFor(document), use, hexByTokenId }), file)
+    const suggestions = suggestFrom(document, roleHexes)
     const detail: FindingDetail = { findingId: finding.id, suggestions, problem: shownProblem, ...(style && { style }) }
     if (suggestions.length > 0) {
-      send({ type: 'detail', detail })
+      showDetail(detail)
       return
     }
-    const otherIds = tokens.filter(({ id }) => kinds.get(id) !== 'role').map(({ id }) => id)
+
+    librarySearch ??= startSearch(document)
+    if (!librarySearch.isOver) showDetail({ ...detail, librarySearch: 'running' })
+    const found = await librarySearch.answer
+    if (isStale()) return
+    const all = addLibraries(document, found)
+    const otherIds = all.tokens.filter(({ id }) => !roleIds.has(id)).map(({ id }) => id)
     const otherHexes = await host.resolveHexes(use.layerId, otherIds)
-    if (latestDetail !== thisDetail) return
+    if (isStale()) return
+    const hexByTokenId = new Map([...roleHexes, ...otherHexes])
+    const librarySuggestions = suggestFrom(all, hexByTokenId)
+    if (librarySuggestions.length > 0) {
+      showDetail({ ...detail, suggestions: librarySuggestions })
+      return
+    }
     const gap = explainGap({
-      tokens,
-      kinds,
+      tokens: all.tokens,
+      kinds: classifyTokens(all.tokens, choicesFor(document)),
       use,
-      hexByTokenId: new Map([...hexByTokenId, ...otherHexes]),
-      collectionNames: new Map(checked.collections.map(({ key, name }) => [key, name])),
+      hexByTokenId,
+      collectionNames: new Map(all.collections.map(({ key, name }) => [key, name])),
     })
-    send({ type: 'detail', detail: { ...detail, gap } })
+    showDetail({ ...detail, gap, ...(!found.isComplete && { librarySearch: 'failed' }) })
   }
 
   async function check(request: ScopeRequest) {
@@ -168,6 +241,7 @@ export function createSession({ host, send }: SessionOptions): Session {
     if (isStopped()) return false
     runningCheck = null
     selectedId = null
+    librarySearch = null
     showResults(document)
     return true
   }

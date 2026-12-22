@@ -2,6 +2,7 @@ import type { CollectionSummary, Finding, UnknownToken } from '../messages'
 import { checkColours } from '../rule'
 import type { CollectionChoices, TokenKind } from '../rule/types'
 import type { CheckedDocument } from './readDocument'
+import { summariseCollections } from './summariseCollections'
 
 export interface Judgement {
   findings: readonly Finding[]
@@ -27,20 +28,9 @@ export function judgeDocument(
     return [{ id, kind, layerId, layerName, property, words, hex, tokenName, ...(styleId && { styleId }) }]
   })
 
-  const summaries = new Map(
-    collections.map(({ key, name }): [string, CollectionSummary] => [
-      key,
-      { key, name, choice: choices[key] ?? 'auto', base: 0, role: 0, unknown: 0 },
-    ]),
-  )
-  for (const { id, collectionKey } of tokens) {
-    const summary = summaries.get(collectionKey)
-    if (summary) summary[kinds.get(id) ?? 'unknown'] += 1
-  }
-
   return {
     findings: [...findings.filter(({ kind }) => kind === 'base'), ...findings.filter(({ kind }) => kind === 'raw')],
-    collections: [...summaries.values()],
+    collections: summariseCollections({ collections, tokens }, kinds, choices),
     unknownTokens: unknownTokenIds.map((id) => {
       const token = tokensById.get(id)
       return {

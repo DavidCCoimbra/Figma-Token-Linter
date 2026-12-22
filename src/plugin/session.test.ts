@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createFakeHost, type FakeHostOptions, type FakeLayer } from '../../tests/fakeHost'
+import { createFakeHost, type FakeHostOptions, type FakeLayer, type FakeLibrary, type FakeToken } from '../../tests/fakeHost'
 import { openSession } from '../../tests/openSession'
 import { actionPrimary, collections, green600, green700, highlight, surfaceSuccess, textLink, tokens } from '../../tests/samples'
-import type { Layer } from '../host/host'
+import type { Layer, LibraryTokens } from '../host/host'
 import type { ScopeRequest } from '../messages'
 
 const raw = { hex: 'C02F1D' }
@@ -176,6 +176,225 @@ describe('a colour with no suggestion', () => {
     await session.receive({ type: 'select', findingId: findingOn('a') })
 
     expect(detail()).toEqual({ findingId: findingOn('a'), suggestions: [], problem: 'deleted' })
+  })
+})
+
+describe('a library search', () => {
+  const red: FakeToken = { id: 'red600', name: 'red/600', collectionKey: 'brand', value: { hex: 'C02F1D' } }
+  const danger: FakeToken = { id: 'danger', name: 'text/danger', collectionKey: 'brand', value: { tokenId: red.id } }
+  const brand: FakeLibrary = { name: 'Brand kit', collections: [{ key: 'brand', name: 'Brand' }], tokens: [red, danger] }
+  const sale: FakeLibrary = {
+    name: 'Sale kit',
+    collections: [{ key: 'sale', name: 'Sale' }],
+    tokens: [{ id: 'sale', name: 'sale', collectionKey: 'sale', value: { hex: 'C02F1D' } }],
+  }
+  const lost = { id: 'lost', fills: [raw] }
+  const other = { id: 'other', fills: [raw] }
+  const matched = { id: 'matched', fills: [{ hex: '0F7A5F' }] }
+  const listed = ({ messages }: Pick<Open, 'messages'>) =>
+    messages.flatMap((message) => {
+      if (message.type === 'collections') return [message.collections.map(({ key }) => key)]
+      return message.type === 'results' ? [message.results.collections.map(({ key }) => key)] : []
+    })
+  const localKeys = collections.map(({ key }) => key)
+  const searchStates = ({ messages }: Pick<Open, 'messages'>, from = 0) =>
+    messages.slice(from).flatMap((message) => (message.type === 'detail' ? [message.detail.librarySearch] : []))
+
+  function openHeld(options: Partial<FakeHostOptions> = {}) {
+    const opened = open({ ...file, layers: [lost, other, matched], libraries: [brand], ...options })
+    const readLibraries = opened.host.readLibraries
+    const ends: ((change?: Partial<LibraryTokens>) => void)[] = []
+    opened.host.readLibraries = async (usedKeys) => {
+      const found = await readLibraries(usedKeys)
+      return new Promise((resolve) => {
+        ends.push((change = {}) => { resolve({ ...found, ...change }) })
+      })
+    }
+    return { ...opened, ends }
+  }
+
+  async function startSearching(options: Partial<FakeHostOptions> = {}) {
+    const opened = openHeld(options)
+    const checked = opened.session.receive({ type: 'check', scope: 'current' })
+    await vi.waitFor(() => { expect(opened.ends).toHaveLength(1) })
+    expect(opened.detail().librarySearch).toBe('running')
+    return { ...opened, checked }
+  }
+
+  it('is shared by the colours selected while it runs, and answers only the last one', async () => {
+    const opened = await startSearching()
+    const selected = opened.session.receive({ type: 'select', findingId: opened.findingOn('other') })
+    await vi.waitFor(() => { expect(opened.detail().findingId).toBe(opened.findingOn('other')) })
+    const sent = opened.messages.length
+    opened.ends[0]?.()
+    await Promise.all([opened.checked, selected])
+
+    expect(opened.host.librarySearches()).toBe(1)
+    expect(typesOf(opened).slice(sent)).toEqual(['collections', 'detail'])
+    expect(opened.detail()).toMatchObject({ findingId: opened.findingOn('other'), suggestions: [{ tokenId: danger.id }] })
+  })
+
+  it('from before a new check neither answers for the new one nor replaces what it found', async () => {
+    const opened = await startSearching()
+    const again = opened.session.receive({ type: 'check', scope: 'current' })
+    await vi.waitFor(() => { expect(opened.ends).toHaveLength(2) })
+    const sent = opened.messages.length
+    opened.ends[0]?.({ collections: [], tokens: [], isComplete: false })
+    await opened.checked
+    await settle()
+    expect(opened.messages).toHaveLength(sent)
+    expect(opened.detail().librarySearch).toBe('running')
+    opened.ends[1]?.()
+    await again
+
+    expect(opened.detail().suggestions).toMatchObject([{ tokenId: danger.id }])
+    expect(listed(opened).at(-1)).toEqual([...localKeys, 'brand'])
+  })
+
+  it('that ends after the newer one changes nothing', async () => {
+    const opened = await startSearching()
+    const again = opened.session.receive({ type: 'check', scope: 'current' })
+    await vi.waitFor(() => { expect(opened.ends).toHaveLength(2) })
+    opened.ends[1]?.()
+    await again
+    const sent = opened.messages.length
+    opened.ends[0]?.({ collections: [], tokens: [] })
+    await opened.checked
+    await opened.session.receive({ type: 'select', findingId: opened.findingOn('other') })
+
+    expect(typesOf(opened).slice(sent)).toEqual(['selection', 'detail'])
+    expect(opened.detail().suggestions).toMatchObject([{ tokenId: danger.id }])
+  })
+
+  it('answers after a cancelled check, without a second search', async () => {
+    const opened = await startSearching({ layers: slowPage(lost), readCostMs: 1 })
+    const { finished } = await startCheck(opened)
+    opened.ends[0]?.()
+    await opened.checked
+    expect(opened.detail().librarySearch).toBe('running')
+    await Promise.all([opened.session.receive({ type: 'cancel' }), finished])
+
+    expect(opened.host.librarySearches()).toBe(1)
+    expect(opened.detail().suggestions).toMatchObject([{ tokenId: danger.id }])
+    expect(listed(opened).at(-1)).toEqual([...localKeys, 'brand'])
+  })
+
+  it('still runs after a cancelled check, then answers', async () => {
+    const opened = await startSearching({ layers: slowPage(lost), readCostMs: 1 })
+    const { finished } = await startCheck(opened)
+    const cancelled = opened.session.receive({ type: 'cancel' })
+    await vi.waitFor(() => { expect(typesOf(opened).at(-1)).toBe('detail') })
+    expect(opened.detail().librarySearch).toBe('running')
+    opened.ends[0]?.()
+    await Promise.all([opened.checked, cancelled, finished])
+
+    expect(opened.host.librarySearches()).toBe(1)
+    expect(opened.detail().suggestions).toMatchObject([{ tokenId: danger.id }])
+  })
+
+  it('uses a choice made while it runs', async () => {
+    const opened = await startSearching({ libraries: [sale] })
+    const chosen = opened.session.receive({ type: 'choose', collectionKey: 'sale', choice: 'role' })
+    opened.ends[0]?.()
+    await Promise.all([opened.checked, chosen])
+
+    expect(opened.detail().suggestions).toMatchObject([{ tokenId: 'sale' }])
+  })
+
+  it('uses a choice saved before for a collection of a library', async () => {
+    const opened = open({ ...file, layers: [lost], libraries: [sale] })
+    await opened.host.saveChoice('sale', 'role')
+    await opened.session.receive({ type: 'check', scope: 'current' })
+
+    expect(opened.detail().suggestions).toMatchObject([{ tokenId: 'sale' }])
+    expect(opened.messages.find(({ type }) => type === 'collections')).toMatchObject({
+      collections: expect.arrayContaining([{ key: 'sale', name: 'Sale (Sale kit)', choice: 'role', base: 0, role: 1, unknown: 0 }]),
+    })
+  })
+
+  it('leaves the answer to a colour that changed while it runs', async () => {
+    const opened = await startSearching()
+    opened.host.editByHand('lost', (layer) => { layer.fills = [{ hex: '0F7A5F' }] })
+    await vi.waitFor(() => { expect(opened.detail().suggestions).toHaveLength(3) })
+    opened.ends[0]?.()
+    await opened.checked
+
+    expect(opened.detail()).toMatchObject({ findingId: opened.findingOn('lost'), suggestions: [{ hex: '0F7A5F' }, {}, {}] })
+  })
+
+  it('goes on when the selected layer is deleted, and answers for the next one', async () => {
+    const opened = await startSearching({ layers: [lost, other] })
+    opened.host.deleteByHand('lost')
+    await vi.waitFor(() => { expect(foundOn(opened)).toEqual(['other']) })
+    opened.ends[0]?.()
+    await opened.checked
+    await settle()
+
+    expect(opened.host.librarySearches()).toBe(1)
+    expect(opened.detail()).toMatchObject({ findingId: opened.findingOn('other'), suggestions: [{ tokenId: danger.id }] })
+  })
+
+  it('that is over sends no searching message for another colour or a failed fix', async () => {
+    const amber = { id: 'amber', name: 'amber/50', collectionKey: 'brand', value: { hex: 'FFE18C' } }
+    const notice = { id: 'notice', name: 'surface/notice', collectionKey: 'brand', value: { tokenId: amber.id } }
+    const opened = await openChecked({
+      layers: [{ id: 'close', fills: [{ hex: 'FFE08A' }], bindOutcome: 'refused' }, lost],
+      libraries: [{ ...brand, tokens: [amber, notice] }],
+    })
+    const sent = opened.messages.length
+    await opened.session.receive({ type: 'apply', findingId: opened.findingOn('close'), tokenId: notice.id })
+    expect(opened.detail()).toMatchObject({ problem: 'refused', gap: { closest: { tokenId: notice.id } } })
+    await opened.session.receive({ type: 'select', findingId: opened.findingOn('lost') })
+
+    expect(searchStates(opened, sent)).toEqual([undefined, undefined])
+    expect(opened.host.librarySearches()).toBe(1)
+  })
+
+  it('keeps its collections listed until the next search replaces them', async () => {
+    const opened = await openChecked({ layers: [lost], libraries: [brand] })
+    const readLibraries = vi.spyOn(opened.host, 'readLibraries').mockResolvedValue({ collections: [], tokens: [], isComplete: true })
+    await opened.session.receive({ type: 'check', scope: 'current' })
+
+    expect(readLibraries).toHaveBeenCalledOnce()
+    expect(listed(opened)).toEqual([localKeys, [...localKeys, 'brand'], [...localKeys, 'brand'], localKeys])
+  })
+
+  it('leaves the counts of a collection that layers use alone', async () => {
+    const used = { ...danger, isRemote: true }
+    const opened = await openChecked({
+      collections: [...collections, { key: 'brand', name: 'Brand' }],
+      tokens: [...tokens, used],
+      layers: [{ id: 'fine', fills: [{ hex: 'C02F1D', tokenId: used.id }] }, { id: 'lost', fills: [{ hex: '123456' }] }],
+      libraries: [brand],
+    })
+    const own = opened.results().collections
+
+    expect(own).toContainEqual({ key: 'brand', name: 'Brand', choice: 'auto', base: 0, role: 1, unknown: 0 })
+    expect(opened.messages.find(({ type }) => type === 'collections')).toEqual({ type: 'collections', collections: own })
+  })
+
+  it('that throws is said on screen, passed on, and tried again for the next colour', async () => {
+    const failure = new Error('Figma failed')
+    const opened = open({ ...file, layers: [lost, other], libraries: [brand] })
+    vi.spyOn(opened.host, 'readLibraries').mockRejectedValueOnce(failure)
+
+    await expect(opened.session.receive({ type: 'check', scope: 'current' })).rejects.toBe(failure)
+    expect(opened.detail()).toEqual({ findingId: opened.findingOn('lost'), suggestions: [], problem: null, librarySearch: 'failed' })
+    await opened.session.receive({ type: 'select', findingId: opened.findingOn('other') })
+    expect(opened.detail().suggestions).toMatchObject([{ tokenId: danger.id }])
+  })
+
+  it('does not stay on screen when its colours can not be resolved', async () => {
+    const failure = new Error('Figma failed')
+    const opened = open({ ...file, layers: [lost], libraries: [brand] })
+    const { resolveHexes } = opened.host
+    opened.host.resolveHexes = async (layerId, tokenIds) => {
+      if (tokenIds.includes(danger.id)) throw failure
+      return resolveHexes(layerId, tokenIds)
+    }
+
+    await expect(opened.session.receive({ type: 'check', scope: 'current' })).rejects.toBe(failure)
+    expect(searchStates(opened)).toEqual(['running', 'failed'])
   })
 })
 

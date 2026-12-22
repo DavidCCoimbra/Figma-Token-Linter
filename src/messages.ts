@@ -58,12 +58,15 @@ export interface ColourStyle {
   name: string | null
 }
 
+export type LibrarySearchState = 'running' | 'failed'
+
 export interface FindingDetail {
   findingId: string
   suggestions: readonly Suggestion[]
   problem: Problem | null
   style?: ColourStyle
   gap?: Gap | undefined
+  librarySearch?: LibrarySearchState
 }
 
 export type PluginMessage =
@@ -72,6 +75,7 @@ export type PluginMessage =
   | { type: 'progress'; scope: Scope; checked: number; total: number }
   | { type: 'results'; results: Results }
   | { type: 'detail'; detail: FindingDetail }
+  | { type: 'collections'; collections: readonly CollectionSummary[] }
 
 export type PanelMessage =
   | { type: 'open' }
