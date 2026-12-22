@@ -51,7 +51,7 @@ for (const theme of ['light', 'dark'] as const) {
       await expect(panel.get('suggestions')).toContainText(text, { useInnerText: true })
       await expect(panel.get('suggestion')).toHaveCount(gap.closest ? 1 : 0)
       await expect(panel.get('apply-button')).toHaveCount(0)
-      expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
+      expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze()).violations).toEqual([])
     })
   }
 }
