@@ -1,6 +1,6 @@
 {
   "name": "figma-token-linter",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "description": "Plugin for Figma that finds colours using the wrong design token, or none, and fixes them on click.",
   "license": "MIT",
