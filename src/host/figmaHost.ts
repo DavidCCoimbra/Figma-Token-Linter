@@ -103,6 +103,15 @@ function withToken(paints: readonly Paint[] | Mixed, paintIndex: number, variabl
   return paints.map((other, index) => (index === paintIndex ? bound : other))
 }
 
+function isSeeThrough({ opacity = 1 }: Paint) {
+  return opacity < 1
+}
+
+async function write(paints: Paint[], set: (paints: Paint[]) => void | Promise<void>) {
+  await set(paints)
+  if (paints.some(isSeeThrough)) await set(paints)
+}
+
 async function loadFonts(node: AnyTextNode, { start, end }: TextRange) {
   try {
     await Promise.all(node.getRangeAllFontNames(start, end).map((font) => figma.loadFontAsync(font)))
@@ -113,9 +122,10 @@ async function loadFonts(node: AnyTextNode, { start, end }: TextRange) {
 }
 
 async function writePaint(node: SceneNode, { property, paintIndex }: PaintTarget, variable: Variable) {
-  if (property === 'fill' && 'fills' in node) await node.setFillsAsync(withToken(node.fills, paintIndex, variable))
-  else if (property === 'stroke' && 'strokes' in node) {
-    await node.setStrokesAsync(withToken(node.strokes, paintIndex, variable))
+  if (property === 'fill' && 'fills' in node) {
+    await write(withToken(node.fills, paintIndex, variable), (paints) => node.setFillsAsync(paints))
+  } else if (property === 'stroke' && 'strokes' in node) {
+    await write(withToken(node.strokes, paintIndex, variable), (paints) => node.setStrokesAsync(paints))
   } else throw new Error(`This layer has no ${property}`)
 }
 
@@ -132,8 +142,12 @@ async function bindToken(target: PaintTarget, tokenId: string): Promise<BindOutc
     }
     const range = target.range ?? { start: 0, end: node.characters.length }
     if (!(await loadFonts(node, range))) return 'font'
-    const fills = node.getRangeFills(range.start, range.end)
-    node.setRangeFills(range.start, range.end, withToken(fills, target.paintIndex, variable))
+    const fills = withToken(node.getRangeFills(range.start, range.end), target.paintIndex, variable)
+    const isWholeText = range.start === 0 && range.end === node.characters.length
+    if (!isWholeText && fills.some(isSeeThrough)) return 'refused'
+    await write(fills, (paints) => {
+      node.setRangeFills(range.start, range.end, paints)
+    })
     return 'bound'
   } catch {
     return 'refused'

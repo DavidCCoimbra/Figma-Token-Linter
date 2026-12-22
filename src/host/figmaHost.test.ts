@@ -8,6 +8,14 @@ const solid = (extra: object = {}) => ({ type: 'SOLID', color: green, ...extra }
 const boundTo = (id: string) => solid({ boundVariables: { color: alias(id) } })
 const gradient = { type: 'GRADIENT_LINEAR', gradientStops: [] }
 
+type StubPaint = { opacity?: number; boundVariables?: object }
+
+function storedPaints(current: unknown, written: StubPaint[]) {
+  const bindings = (paints: unknown) => JSON.stringify((paints as StubPaint[]).map(({ boundVariables }) => boundVariables ?? null))
+  if (Array.isArray(current) && bindings(current) === bindings(written)) return written
+  return written.map((paint) => (paint.boundVariables && paint.opacity !== undefined ? { ...paint, opacity: 1 } : paint))
+}
+
 interface StubNode {
   id: string
   type: string
@@ -19,8 +27,8 @@ interface StubNode {
 
 function node(id: string, properties: object = {}): StubNode {
   const created: StubNode = { id, name: `Layer ${id}`, type: 'RECTANGLE', removed: false, parent: null, ...properties }
-  created.setFillsAsync = async (fills: unknown) => { created.fills = fills }
-  created.setStrokesAsync = async (strokes: unknown) => { created.strokes = strokes }
+  created.setFillsAsync = async (fills: StubPaint[]) => { created.fills = storedPaints(created.fills, fills) }
+  created.setStrokesAsync = async (strokes: StubPaint[]) => { created.strokes = storedPaints(created.strokes, strokes) }
   for (const child of created.children ?? []) child.parent = created
   return created
 }
@@ -239,6 +247,35 @@ describe('binding a token', () => {
     expect(layer.strokes).toEqual([solid()])
     expect(await host.bindToken({ layerId: 'a', property: 'stroke', ...whole }, 'role')).toBe('bound')
     expect(layer.strokes).toEqual([boundTo('role')])
+  })
+
+  it('keeps the opacity of the other paints that already use a token', async () => {
+    const half = { ...boundTo('role'), opacity: 0.5 }
+    const layer = node('a', { fills: [solid(), half], strokes: [solid({ opacity: 0.5 })] })
+    const { host } = openFigma({ pages: [page('page', [layer])], variables })
+
+    expect(await host.bindToken({ layerId: 'a', property: 'fill', ...whole }, 'role')).toBe('bound')
+    expect(layer.fills).toEqual([boundTo('role'), half])
+    expect(await host.bindToken({ layerId: 'a', property: 'stroke', ...whole }, 'role')).toBe('bound')
+    expect(layer.strokes).toEqual([half])
+  })
+
+  it('keeps the opacity of a whole text', async () => {
+    const { text, setRangeFills } = textNode('note', [{ characters: 'Pay', fills: [solid({ opacity: 0.5 })] }])
+    const { host } = openFigma({ pages: [page('page', [text])], variables })
+    let fills: unknown = text.fills
+    setRangeFills.mockImplementation((_start: number, _end: number, written: StubPaint[]) => { fills = storedPaints(fills, written) })
+
+    expect(await host.bindToken({ layerId: 'note', property: 'text', ...whole }, 'role')).toBe('bound')
+    expect(fills).toEqual([{ ...boundTo('role'), opacity: 0.5 }])
+  })
+
+  it('leaves a see-through colour on part of a text alone, because Figma would make it solid', async () => {
+    const { text, setRangeFills } = textNode('note', [{ characters: 'Leave by', fills: [solid()] }, { characters: ' 5 pm', fills: [solid({ opacity: 0.5 })] }])
+    const { host } = openFigma({ pages: [page('page', [text])], variables })
+
+    expect(await host.bindToken({ layerId: 'note', property: 'text', paintIndex: 0, range: { start: 8, end: 13 } }, 'role')).toBe('refused')
+    expect(setRangeFills).not.toHaveBeenCalled()
   })
 
   it('loads the fonts, then changes only the range of the text', async () => {
