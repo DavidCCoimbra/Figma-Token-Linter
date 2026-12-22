@@ -90,6 +90,17 @@ interface StubOptions {
   variables?: ReturnType<typeof variable>[]
   collections?: { id: string; key: string; name: string; defaultModeId?: string }[]
   styles?: { id: string; name: string }[]
+  libraries?: StubLibrary[]
+}
+
+interface StubLibrary {
+  key: string
+  name: string
+  libraryName: string
+  isUnlisted?: boolean
+  isBroken?: boolean
+  variables: ReturnType<typeof variable>[]
+  brokenIds?: string[]
 }
 
 function openFigma({
@@ -97,6 +108,7 @@ function openFigma({
   variables = [],
   collections = [{ id: 'collection', key: 'theme-key', name: 'Theme', defaultModeId: 'light' }],
   styles = [],
+  libraries = [],
 }: StubOptions = {}) {
   const listeners = new Map<string, (() => void)[]>()
   const stored = new Map<string, unknown>()
@@ -107,8 +119,19 @@ function openFigma({
   }
   pages.forEach(add)
 
+  const imports = libraries.flatMap(({ variables: published, brokenIds = [] }) => published.filter(({ id }) => !brokenIds.includes(id)))
   const figma = {
     mixed,
+    teamLibrary: {
+      getAvailableLibraryVariableCollectionsAsync: vi.fn(async () =>
+        libraries.filter(({ isUnlisted }) => !isUnlisted).map(({ key, name, libraryName }) => ({ key, name, libraryName })),
+      ),
+      getVariablesInLibraryCollectionAsync: vi.fn(async (key: string) => {
+        const library = libraries.find((found) => found.key === key)
+        if (!library || library.isBroken) throw new Error('No access')
+        return library.variables.map(({ id, name, resolvedType }) => ({ key: `key-${id}`, name, resolvedType }))
+      }),
+    },
     skipInvisibleInstanceChildren: false,
     currentPage: pages[0],
     getNodeByIdAsync: (id: string) => nodes.get(id)?.removed ? new Promise(() => undefined) : Promise.resolve(nodes.get(id) ?? null),
@@ -128,7 +151,12 @@ function openFigma({
       getLocalVariablesAsync: async () => variables.filter(({ remote }) => !remote),
       getLocalVariableCollectionsAsync: async () => collections,
       getVariableByIdAsync: async (id: string) => variables.find((found) => found.id === id) ?? null,
-      getVariableCollectionByIdAsync: async (id: string) => collections.find((found) => found.id === id) ?? null,
+      getVariableCollectionByIdAsync: vi.fn(async (id: string) => collections.find((found) => found.id === id) ?? null),
+      importVariableByKeyAsync: vi.fn(async (key: string) => {
+        const found = imports.find(({ id }) => key === `key-${id}`)
+        if (!found) throw new Error('Not published')
+        return found
+      }),
       setBoundVariableForPaint: (paint: object, field: string, { id }: { id: string }) => ({
         ...paint,
         boundVariables: { [field]: alias(id) },
@@ -296,6 +324,69 @@ describe('reading tokens', () => {
 
     expect(await host.resolveHexes('a', ['solid', 'faint', 'gone'])).toEqual(new Map([['solid', '0F7A5F']]))
     expect(await host.resolveHexes('gone', ['solid'])).toEqual(new Map())
+  })
+})
+
+describe('reading libraries', () => {
+  const collections = [
+    { id: 'brand-id', key: 'brand', name: 'Theme', defaultModeId: 'light' },
+    { id: 'kit-id', key: 'kit', name: 'Kit', defaultModeId: 'dark' },
+  ]
+  const fromBrand = (id: string, properties: object = {}) => variable(id, { remote: true, variableCollectionId: 'brand-id', ...properties })
+  const fromKit = (id: string) => variable(id, { remote: true, variableCollectionId: 'kit-id', valuesByMode: { light: { r: 0, g: 0, b: 0 }, dark: green } })
+  const brand: StubLibrary = { key: 'brand', name: 'Theme', libraryName: 'Brand kit', variables: [fromBrand('danger'), fromBrand('link')] }
+  const kit: StubLibrary = { key: 'kit', name: 'Kit', libraryName: 'Big kit', isUnlisted: true, variables: [fromKit('surface')] }
+  const idsOf = ({ tokens }: { tokens: readonly { id: string }[] }) => tokens.map(({ id }) => id)
+
+  it('names each listed collection with its library, and asks for each collection once', async () => {
+    const { figma, host } = openFigma({ collections, libraries: [brand] })
+
+    expect(await host.readLibraries(['brand'])).toEqual({
+      collections: [{ key: 'brand', name: 'Theme (Brand kit)' }],
+      tokens: ['danger', 'link'].map((id) => ({
+        id, name: id, collectionKey: 'brand', isRemote: true, pointsTo: [], scopes: ['ALL_SCOPES'], hex: '0F7A5F',
+      })),
+      isComplete: true,
+    })
+    expect(figma.teamLibrary.getVariablesInLibraryCollectionAsync).toHaveBeenCalledOnce()
+    expect(figma.variables.getVariableCollectionByIdAsync).toHaveBeenCalledOnce()
+  })
+
+  it('reads a used collection that Figma does not list, with the colour of its default mode', async () => {
+    const { host } = openFigma({ collections, libraries: [kit] })
+
+    expect(await host.readLibraries([])).toEqual({ collections: [], tokens: [], isComplete: true })
+    expect(await host.readLibraries(['kit'])).toMatchObject({
+      collections: [],
+      tokens: [{ id: 'surface', collectionKey: 'kit', hex: '0F7A5F' }],
+      isComplete: true,
+    })
+  })
+
+  it('imports only colours, and leaves out a collection without any', async () => {
+    const sizes: StubLibrary = { key: 'sizes', name: 'Sizes', libraryName: 'Brand kit', variables: [variable('gap', { resolvedType: 'FLOAT' })] }
+    const { figma, host } = openFigma({ collections, libraries: [sizes, brand] })
+    const found = await host.readLibraries([])
+
+    expect(found.collections.map(({ key }) => key)).toEqual(['brand'])
+    expect(figma.variables.importVariableByKeyAsync.mock.calls).toEqual([['key-danger'], ['key-link']])
+  })
+
+  it('keeps the rest when a collection or a token can not be loaded', async () => {
+    const { host } = openFigma({ collections, libraries: [{ ...kit, isBroken: true }, { ...brand, brokenIds: ['link'] }] })
+    const oneTokenLess = await host.readLibraries([])
+    const noKit = await host.readLibraries(['kit'])
+
+    expect([idsOf(oneTokenLess), oneTokenLess.isComplete]).toEqual([['danger'], false])
+    expect([idsOf(noKit), noKit.isComplete]).toEqual([['danger'], false])
+  })
+
+  it('keeps the used collections when the list can not be loaded', async () => {
+    const { figma, host } = openFigma({ collections, libraries: [kit] })
+    figma.teamLibrary.getAvailableLibraryVariableCollectionsAsync.mockRejectedValueOnce(new Error('Offline'))
+    const found = await host.readLibraries(['kit'])
+
+    expect([idsOf(found), found.isComplete]).toEqual([['surface'], false])
   })
 })
 

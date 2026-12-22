@@ -37,6 +37,10 @@ export interface LibraryToken {
   token: Token
 }
 
+export interface LibraryTokens extends FileTokens {
+  isComplete: boolean
+}
+
 export interface PaintTarget {
   layerId: string
   property: ColourProperty
@@ -53,6 +57,7 @@ export interface Host {
   findLayer: (layerId: string) => Promise<Layer | null>
   readFileTokens: () => Promise<FileTokens>
   readLibraryToken: (tokenId: string) => Promise<LibraryToken | null>
+  readLibraries: (usedCollectionKeys: readonly string[]) => Promise<LibraryTokens>
   readStyleName: (styleId: string) => Promise<string | null>
   resolveHexes: (layerId: string, tokenIds: readonly string[]) => Promise<ReadonlyMap<string, string>>
   bindToken: (target: PaintTarget, tokenId: string) => Promise<BindOutcome>

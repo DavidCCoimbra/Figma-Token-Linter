@@ -1,5 +1,5 @@
 import type { CollectionChoice, Token } from '../rule/types'
-import type { BindOutcome, Host, Layer, LayerColour, PaintTarget, TextRange } from './host'
+import type { BindOutcome, Host, Layer, LayerColour, LibraryTokens, PaintTarget, TextRange } from './host'
 import { reportProblem } from './reportProblem'
 import { createSeenNodes, isReachable, type SeenNodes } from './seenNodes'
 
@@ -111,6 +111,34 @@ function toToken(variable: Variable, collection: VariableCollection | undefined)
   }
 }
 
+async function settle<T>(requests: readonly Promise<T>[]) {
+  const answers = await Promise.allSettled(requests)
+  const found = answers.flatMap((answer) => (answer.status === 'fulfilled' ? [answer.value] : []))
+  return { found, isComplete: found.length === requests.length }
+}
+
+async function readLibraries(usedCollectionKeys: readonly string[]): Promise<LibraryTokens> {
+  const { teamLibrary, variables } = figma
+  const listing = await settle([teamLibrary.getAvailableLibraryVariableCollectionsAsync()])
+  const listed = listing.found.flat()
+  const collectionKeys = new Set([...listed.map(({ key }) => key), ...usedCollectionKeys])
+  const contents = await settle([...collectionKeys].map((key) => teamLibrary.getVariablesInLibraryCollectionAsync(key)))
+  const colours = contents.found.flat().filter(({ resolvedType }) => resolvedType === 'COLOR')
+  const imported = await settle(colours.map(({ key }) => variables.importVariableByKeyAsync(key)))
+  const collectionIds = new Set(imported.found.map(({ variableCollectionId }) => variableCollectionId))
+  const owners = await settle([...collectionIds].map((id) => variables.getVariableCollectionByIdAsync(id)))
+  const ownersById = new Map(owners.found.flatMap((owner) => (owner ? [[owner.id, owner]] : [])))
+  const tokens = imported.found.map((variable) => toToken(variable, ownersById.get(variable.variableCollectionId)))
+  const filledKeys = new Set(tokens.map(({ collectionKey }) => collectionKey))
+  return {
+    collections: listed
+      .filter(({ key }) => filledKeys.has(key))
+      .map(({ key, name, libraryName }) => ({ key, name: `${name} (${libraryName})` })),
+    tokens,
+    isComplete: [listing, contents, imported, owners].every(({ isComplete }) => isComplete),
+  }
+}
+
 function withToken(paints: readonly Paint[] | Mixed, paintIndex: number, variable: Variable): Paint[] {
   const paint = paints === figma.mixed ? undefined : paints[paintIndex]
   if (paints === figma.mixed || paint?.type !== 'SOLID') throw new Error('This paint is not one solid colour')
@@ -218,6 +246,7 @@ export function createFigmaHost(): Host {
       const { key, name } = collection
       return { collection: { key, name }, token: toToken(variable, collection) }
     },
+    readLibraries,
     readStyleName: async (styleId) => (await figma.getStyleByIdAsync(styleId))?.name ?? null,
     resolveHexes: async (layerId, tokenIds) => {
       const [variables, node] = await Promise.all([

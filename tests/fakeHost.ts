@@ -37,6 +37,13 @@ export interface FakeToken {
   plainHex?: string
 }
 
+export interface FakeLibrary {
+  name: string
+  collections: Collection[]
+  tokens: FakeToken[]
+  isBroken?: boolean
+}
+
 export interface FakeHostOptions {
   layers: FakeLayer[]
   collections?: Collection[]
@@ -45,6 +52,8 @@ export interface FakeHostOptions {
   pageName?: string
   readCostMs?: number
   styles?: Record<string, string>
+  libraries?: FakeLibrary[]
+  isLibrarySearchHeld?: boolean
 }
 
 export interface FakeEdit {
@@ -52,6 +61,8 @@ export interface FakeEdit {
 }
 
 export interface FakeHost extends Host {
+  librarySearches: () => number
+  finishLibrarySearch: () => void
   layerReads: () => number
   writes: () => readonly PaintTarget[]
   shownLayerIds: () => readonly string[]
@@ -142,8 +153,13 @@ function detachStyle(layer: FakeLayer, { property, range }: PaintTarget): void {
 }
 
 export function createFakeHost(options: FakeHostOptions): FakeHost {
-  const { collections = [], tokens = [], readCostMs = 0, styles = {} } = options
-  const tokensById = new Map(tokens.map((token) => [token.id, token]))
+  const { collections = [], tokens = [], readCostMs = 0, styles = {}, libraries = [], isLibrarySearchHeld = false } = options
+  const libraryTokens = libraries.flatMap((library) => library.tokens.map((token) => ({ ...token, isRemote: true })))
+  const libraryCollections = libraries.flatMap((library) => library.collections)
+  const tokensById = new Map([...libraryTokens, ...tokens].map((token) => [token.id, token]))
+  let finishLibrarySearch: () => void = () => undefined
+  const librarySearchEnd = isLibrarySearchHeld ? new Promise<void>((resolve) => { finishLibrarySearch = resolve }) : null
+  let librarySearches = 0
   const choices: Record<string, CollectionChoice> = {}
   const selectionListeners: (() => void)[] = []
   const layerListeners: ((layerIds: readonly string[]) => void)[] = []
@@ -239,8 +255,19 @@ export function createFakeHost(options: FakeHostOptions): FakeHost {
     },
     readLibraryToken: async (tokenId) => {
       const token = tokensById.get(tokenId)
-      const collection = collections.find(({ key }) => key === token?.collectionKey)
+      const collection = [...collections, ...libraryCollections].find(({ key }) => key === token?.collectionKey)
       return token?.isRemote && collection ? { collection, token: toToken(token) } : null
+    },
+    readLibraries: async () => {
+      librarySearches += 1
+      await librarySearchEnd
+      const loaded = libraries.filter(({ isBroken }) => !isBroken)
+      const keys = new Set(loaded.flatMap((library) => library.collections.map(({ key }) => key)))
+      return {
+        collections: loaded.flatMap((library) => library.collections.map(({ key, name }) => ({ key, name: `${name} (${library.name})` }))),
+        tokens: libraryTokens.filter(({ collectionKey }) => keys.has(collectionKey)).map(toToken),
+        isComplete: loaded.length === libraries.length,
+      }
     },
     readStyleName: async (styleId) => styles[styleId] ?? null,
     resolveHexes: async (layerId, tokenIds) =>
@@ -294,6 +321,10 @@ export function createFakeHost(options: FakeHostOptions): FakeHost {
     },
     onLayersChange: (listener) => {
       layerListeners.push(listener)
+    },
+    librarySearches: () => librarySearches,
+    finishLibrarySearch: () => {
+      finishLibrarySearch()
     },
     layerReads: () => reads,
     writes: () => writes,
