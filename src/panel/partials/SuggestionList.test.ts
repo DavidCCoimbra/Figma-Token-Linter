@@ -28,10 +28,12 @@ describe('SuggestionList', () => {
 
   it('moves the focus with the arrows and chooses only on a click', async () => {
     const wrapper = mount(SuggestionList, { props: { suggestions, chosenTokenId: 'action/primary' }, attachTo: document.body })
-    const [first, second] = wrapper.findAll<HTMLButtonElement>('[data-testid="suggestion"]')
+    const rows = wrapper.findAll<HTMLButtonElement>('[data-testid="suggestion"]')
+    const [first, second] = rows
     first?.element.focus()
     await first?.trigger('keydown', { key: 'ArrowDown' })
     expect(document.activeElement).toBe(second?.element)
+    expect(rows.map((row) => row.attributes('tabindex'))).toEqual(['-1', '0', '-1'])
     expect(wrapper.emitted('click:suggestion')).toBeUndefined()
     await second?.trigger('click')
 
