@@ -21,11 +21,11 @@ Token linter checks your selection or the whole page and lists:
 
 Click a finding and Figma selects the layer. Pick one of the suggested role tokens, which have the same colour, and click Apply. Undo takes it back.
 
-If no role token has the colour, the plugin says why. It may offer one with a very close colour. Applying that one changes the colour slightly, so the plugin shows both colours and never picks it for you.
+If the file has no role token with the colour, the plugin searches the libraries added to it. If they have none either, it says why. It may offer one with a very close colour. Applying that one changes the colour slightly, so the plugin shows both colours and never picks it for you.
 
 It works with variables, and with colour styles made from them. You can mark a whole collection as base or role when the plugin can't tell.
 
-It checks colours only, one page or selection at a time. It suggests tokens from the file, and library tokens already used on the layers you check. It skips gradients, images and effects.
+It checks colours only, one page or selection at a time. It skips gradients, images and effects.
 
 It makes no network calls, and nothing changes until you click Apply. Free and open source.
 

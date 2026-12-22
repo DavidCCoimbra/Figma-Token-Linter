@@ -33,12 +33,12 @@ Try it on a copy of your file first. If you have no file to try, [draw the sampl
 
 1. Select one or more layers, or nothing to check the whole page.
 2. Open the plugin and click **Check selection** or **Check page**.
-3. Click a finding. Figma selects the layer, and the plugin suggests role tokens with the same colour. If there are none, it says why. It may offer a role token with a very close colour, which changes the colour slightly, so it is never chosen for you.
+3. Click a finding. Figma selects the layer, and the plugin suggests role tokens with the same colour. If the file has none, it searches the libraries added to it, which can take a few seconds the first time. If they have none either, it says why. It may offer a role token with a very close colour, which changes the colour slightly, so it is never chosen for you.
 4. Choose a suggestion and click **Apply**. Cmd+Z, or Ctrl+Z on Windows, takes it back.
 
 The refresh button at the top right checks the same layers again. To check something else, open the menu at the top left and choose the page or your selection.
 
-Nothing in your file changes until you click **Apply**. The plugin makes no network calls.
+Nothing in your file changes until you click **Apply**. The plugin makes no network calls: Figma loads the library tokens.
 
 ## What it finds
 
@@ -57,7 +57,7 @@ When neither is true, the token is counted as **not classified** and never repor
 
 - It checks colours only. Spacing, type and corner radius are not checked.
 - It fixes one finding at a time, and checks one page or selection at a time.
-- It suggests tokens from the file, and library tokens already used on the layers you check. It doesn't search the rest of a library.
+- It searches libraries only when the file has no role token with the same colour. A library must be added to the file, and you need access to it.
 - It skips gradients, images, shadows and other effects, hidden layers inside instances, and vectors with a different fill for each region.
 
 ## Help and contributing
