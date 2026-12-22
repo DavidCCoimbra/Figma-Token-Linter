@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Token linter launch images</title>
+<style>
+  @font-face {
+    font-family: Inter;
+    font-weight: 100 900;
+    src: url('../node_modules/@fontsource-variable/inter/files/inter-latin-opsz-normal.woff2');
+  }
+  * { box-sizing: border-box; margin: 0 }
+  body { font-family: Inter; color: #1e1e1e; background: #888 }
+  section { position: relative; overflow: hidden }
+  .blue { background: #0768cf; color: #fff }
+
+  #icon { width: 512px; height: 512px }
+  #icon svg { width: 100%; height: 100%; display: block }
+
+  .brand { display: flex; align-items: center; font-weight: 600; letter-spacing: -.01em }
+  .brand svg { flex: none; border-radius: 22% }
+  h1 { font-weight: 700; letter-spacing: -.035em; line-height: 1.04; text-wrap: balance }
+
+  .shot { position: absolute; overflow: hidden; background-repeat: no-repeat; border-radius: 16px; box-shadow: 0 30px 80px rgb(0 20 60 / 45%) }
+
+  #cover { width: 1920px; height: 1080px }
+  #cover .brand { position: absolute; left: 96px; top: 88px; font-size: 40px; gap: 20px }
+  #cover .brand svg { width: 72px; height: 72px; box-shadow: 0 0 0 2px rgb(255 255 255 / 45%) }
+  #cover h1 { position: absolute; left: 96px; top: 330px; width: 640px; font-size: 88px }
+  #cover p { position: absolute; left: 96px; bottom: 92px; font-size: 32px; opacity: .9 }
+  #cover .shot { left: 800px; top: 120px; width: 1200px; height: 1040px; background-image: url(frames/light-3-picked.png); background-size: 1961px auto; background-position: -755px -44px; border-radius: 20px 0 0 0 }
+
+  #social { width: 1280px; height: 640px }
+  #social .brand { position: absolute; left: 64px; top: 56px; font-size: 34px; gap: 16px }
+  #social .brand svg { width: 60px; height: 60px; box-shadow: 0 0 0 2px rgb(255 255 255 / 45%) }
+  #social h1 { position: absolute; left: 64px; top: 196px; width: 600px; font-size: 76px }
+  #social .shot { left: 728px; top: 56px; width: 416px; height: 832px; background-image: url(frames/light-3-picked.png); background-size: 2198px auto; background-position: -1465px -117px }
+
+  #before-after { width: 1600px; height: 660px; background: #1e1e1e; color: #fff; padding: 72px 80px; display: grid; grid-template-columns: 1fr 1fr; column-gap: 80px }
+  #before-after h2 { font-size: 44px; font-weight: 700; letter-spacing: -.02em }
+  #before-after p { font-size: 28px; color: #b3b3b3; margin-top: 10px; line-height: 1.35 }
+  .crop { background-repeat: no-repeat; border-radius: 14px; margin-top: 36px }
+  .button { width: 680px; height: 148px; background-size: 2553px auto }
+  .fill { width: 448px; height: 158px; background-size: 3200px auto }
+  .before .button { background-image: url(frames/dark-0-problem.png); background-position: -1010px -782px }
+  .after .button { background-image: url(frames/dark-5-fixed.png); background-position: -1012px -1396px }
+  .before .fill { background-image: url(frames/dark-0-problem.png); background-position: -2750px -1652px }
+  .after .fill { background-image: url(frames/dark-5-fixed.png); background-position: -2750px -1652px }
+
+  #clip { width: 1600px; height: 1000px; background: #1e1e1e }
+  #view { position: absolute; inset: 0 0 100px; overflow: hidden }
+  #world { position: absolute; width: 1691px; height: 1138px; transform-origin: 0 0 }
+  #world img { position: absolute; inset: 0; width: 1691px; height: 1138px }
+  #ring { position: absolute; border: 3px solid #ffc83d; border-radius: 9px }
+  #cursor { position: absolute; width: 26px; height: 34px }
+  #press { position: absolute; width: 44px; height: 44px; margin: -22px; border-radius: 50%; border: 3px solid #ffc83d }
+  #caption { position: absolute; left: 0; right: 0; bottom: 0; height: 100px; display: grid; place-items: center; font-size: 44px; font-weight: 600; letter-spacing: -.015em }
+</style>
+
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="mark" viewBox="0 0 512 512">
+    <rect width="512" height="512" fill="#0768cf"/>
+    <path fill="#fff" fill-rule="evenodd" d="M196 96h180a40 40 0 0 1 40 40v240a40 40 0 0 1-40 40H136a40 40 0 0 1-40-40V196a40 40 0 0 1 12-28l60-60a40 40 0 0 1 28-12Zm-16 50a26 26 0 1 0 0 52 26 26 0 0 0 0-52Z"/>
+    <path fill="none" stroke="#0768cf" stroke-width="46" stroke-linecap="round" stroke-linejoin="round" d="m186 312 56 56 108-126"/>
+  </symbol>
+</svg>
+
+<section id="icon"><svg><use href="#mark"/></svg></section>
+
+<section id="cover" class="blue">
+  <div class="shot"></div>
+  <div class="brand"><svg><use href="#mark"/></svg>Token linter</div>
+  <h1>Find colours that use the wrong token, and fix them in a click.</h1>
+  <p>A free Figma plugin for design systems</p>
+</section>
+
+<section id="social" class="blue">
+  <div class="shot"></div>
+  <div class="brand"><svg><use href="#mark"/></svg>Token linter</div>
+  <h1>Find colours that use the wrong token</h1>
+</section>
+
+<section id="before-after">
+  <div class="before">
+    <h2>Before</h2>
+    <p>The fill uses a token that names a colour.</p>
+    <div class="crop button"></div>
+    <div class="crop fill"></div>
+  </div>
+  <div class="after">
+    <h2>After</h2>
+    <p>Same green, with a token that says what it is for.</p>
+    <div class="crop button"></div>
+    <div class="crop fill"></div>
+  </div>
+</section>
+
+<section id="clip">
+  <div id="view">
+    <div id="world">
+      <img data-from="0" src="frames/dark-0-problem.png" alt="">
+      <img data-from="3.6" src="frames/dark-1-check.png" alt="">
+      <img data-from="5.4" src="frames/dark-2-findings.png" alt="">
+      <img data-from="8" src="frames/dark-3-picked.png" alt="">
+      <img data-from="10.6" src="frames/dark-4-applied.png" alt="">
+      <img data-from="12.4" src="frames/dark-5-fixed.png" alt="">
+      <div id="ring"></div>
+      <div id="press"></div>
+      <svg id="cursor" viewBox="0 0 26 34"><path d="M2 2v25l6-6 4.5 10.500 5-2.2L13 19h9Z" fill="#111" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"/></svg>
+    </div>
+  </div>
+  <div id="caption" class="blue"></div>
+</section>
+
+<script>
+  const length = 16.5
+  const full = [0, 38, 1691]
+  const camera = [
+    [0, full], [.7, full], [1.7, [700, 420, 991]], [3, [700, 420, 991]], [3.8, full],
+    [5.6, full], [6.4, [531, 84, 1160]], [10.9, [531, 84, 1160]], [11.8, full],
+    [12.6, full], [13.6, [700, 560, 991]], [length, [700, 560, 991]],
+  ]
+  const pointer = [
+    [3.9, [1000, 760]], [5.1, [1290, 460]], [6.2, [1290, 460]], [7.5, [1215, 278]],
+    [8.6, [1215, 278]], [10.1, [1414, 712]], [12, [1414, 712]],
+  ]
+  const presses = [5.2, 7.8, 10.4]
+  const rings = [[1.8, 3.1, [1461, 910, 168, 38]], [13.7, length, [1461, 910, 168, 38]]]
+  const captions = [
+    [0, 'This button uses a base token.'],
+    [3.6, 'Find every one on the page.'],
+    [10.6, 'Fixed in a click. Same colour.'],
+  ]
+  const ease = (x) => (x < .5 ? 4 * x ** 3 : 1 - (-2 * x + 2) ** 3 / 2)
+  const at = (track, t) => {
+    const next = track.findIndex(([time]) => time > t)
+    if (next === 0) return track[0][1]
+    if (next === -1) return track.at(-1)[1]
+    const [[t0, a], [t1, b]] = track.slice(next - 1, next + 1)
+    return a.map((from, i) => from + (b[i] - from) * ease((t - t0) / (t1 - t0)))
+  }
+  const place = (element, [left, top, width, height]) =>
+    Object.assign(element.style, { left: `${left}px`, top: `${top}px`, ...(width && { width: `${width}px`, height: `${height}px` }) })
+  const show = (element, opacity) => { element.style.opacity = opacity }
+  const find = (id) => document.getElementById(id)
+
+  window.clipLength = length
+  window.render = (t) => {
+    const [x, y, width] = at(camera, t)
+    find('world').style.transform = `scale(${1600 / width}) translate(${-x}px, ${-y}px)`
+    const images = [...document.querySelectorAll('#world img')]
+    const current = images.findLastIndex((image) => Number(image.dataset.from) <= t)
+    images.forEach((image, i) => show(image, i === current ? 1 : 0))
+    const spot = at(pointer, t)
+    place(find('cursor'), spot)
+    show(find('cursor'), t >= 3.9 && t < 12 ? 1 : 0)
+    const press = presses.find((time) => t >= time - .05 && t < time + .35)
+    place(find('press'), spot)
+    show(find('press'), press ? 1 - (t - press) / .4 : 0)
+    const ring = rings.find(([from, to]) => t >= from && t < to)
+    if (ring) place(find('ring'), ring[2])
+    show(find('ring'), ring ? 1 : 0)
+    find('caption').textContent = captions.findLast(([from]) => from <= t)[1]
+  }
+  window.render(0)
+</script>
+</html>
