@@ -26,6 +26,15 @@ describe('ActionsBar', () => {
     expect(wrapper.vm.focusUnclassified()).toBe(false)
   })
 
+  it('takes a double click as one, because the second would fix the next finding', async () => {
+    const wrapper = mount(ActionsBar, { props })
+    const button = wrapper.get('[data-testid="apply-button"]')
+    await button.trigger('click', { detail: 1 })
+    await button.trigger('click', { detail: 2 })
+
+    expect(wrapper.emitted('click:action')).toEqual([['apply']])
+  })
+
   it.each([
     ['apply', 'apply-button', 'Apply'],
     ['retry', 'apply-button', 'Try again'],

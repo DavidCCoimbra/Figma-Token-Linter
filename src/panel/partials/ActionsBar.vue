@@ -21,6 +21,10 @@ const emit = defineEmits<Emits>()
 const fixedText = computed(() => (fixedLayerName === null ? '' : `Fixed ${fixedLayerName}`))
 const link = useTemplateRef<HTMLButtonElement>('link')
 
+function sendAction({ detail: clickCount }: MouseEvent, chosenAction: FixAction) {
+  if (clickCount < 2) emit('click:action', chosenAction)
+}
+
 defineExpose({
   focusUnclassified: () => {
     link.value?.focus()
@@ -46,7 +50,7 @@ defineExpose({
       v-if="action"
       class="action"
       :data-testid="action === 'remove' ? 'remove-button' : 'apply-button'"
-      @click="emit('click:action', action)"
+      @click="(event: MouseEvent) => action && sendAction(event, action)"
     >
       {{ FIX_ACTION_LABELS[action] }}
     </PanelButton>
