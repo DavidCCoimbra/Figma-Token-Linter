@@ -1,5 +1,5 @@
 import type { Host, Layer } from '../host/host'
-import { readColours } from './readColours'
+import { readColours, type FoundColour } from './readColours'
 import type { CheckedDocument } from './readDocument'
 import { readUsedLibraryTokens } from './readUsedLibraryTokens'
 
@@ -25,14 +25,15 @@ export async function rereadLayers({
   const isListedGone = (id: string) => document.coloursByLayer.get(id) === null
   const watched = [...watchedIds].filter((id) => document.coloursByLayer.has(id))
   const related = await findLayers(watched.filter((id) => !changedIds.has(id) && (isAnyGone || isListedGone(id))))
-  const updates = [
+  const reread = [
     ...changed.filter(([id]) => watchedIds.has(id) && document.coloursByLayer.has(id)),
     ...related.filter(([id, layer]) => (layer === null) !== isListedGone(id)),
-  ]
+  ].map(([id, layer]): [string, readonly FoundColour[] | null] => [id, layer && readColours(layer)])
+  const updates = reread.filter(([id, colours]) => JSON.stringify(colours) !== JSON.stringify(document.coloursByLayer.get(id)))
   if (updates.length === 0) return document
 
   const coloursByLayer = new Map(document.coloursByLayer)
-  for (const [id, layer] of updates) coloursByLayer.set(id, layer && readColours(layer))
+  for (const [id, colours] of updates) coloursByLayer.set(id, colours)
 
   const usedTokenIds = new Set([...coloursByLayer.values()].flatMap((colours) => colours ?? []).flatMap(({ tokenId }) => tokenId ?? []))
   const tokens = document.tokens.filter(({ id, isRemote }) => !isRemote || usedTokenIds.has(id))

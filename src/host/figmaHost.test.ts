@@ -33,6 +33,13 @@ function node(id: string, properties: object = {}): StubNode {
   return created
 }
 
+function hideInsideInstance(hidden: StubNode) {
+  const { removed, type } = hidden
+  const refuse = () => { throw new Error('The node is not visible') }
+  for (const property of ['removed', 'type']) Object.defineProperty(hidden, property, { get: refuse, configurable: true })
+  return () => { Object.defineProperties(hidden, { removed: { value: removed, writable: true }, type: { value: type, writable: true } }) }
+}
+
 function textNode(id: string, segments: { characters: string; fills: unknown[] }[], properties: object = {}) {
   let start = 0
   const placed = segments.map((segment) => {
@@ -268,11 +275,32 @@ describe('finding a layer that was deleted', () => {
     const { host } = openFigma({ pages: [only] })
     host.selectedLayerIds()
     host.onLayersChange(async () => undefined)
-    for (const listener of only.listeners) listener({ nodeChanges: [{ type: 'CREATE', node: added }] })
+    for (const listener of only.listeners) listener({ nodeChanges: [{ type: 'CREATE', id: added.id, node: added }] })
     selected.removed = true
     added.removed = true
 
     expect(await Promise.all([host.findLayer('selected'), host.findLayer('added')])).toEqual([null, null])
+  })
+})
+
+describe('a layer hidden inside an instance after it was seen', () => {
+  it('counts as gone until it is shown again', async () => {
+    const layer = node('a', { fills: [solid()] })
+    const only = page('page', [layer])
+    const { host } = openFigma({ pages: [only], variables: [variable('role')] })
+    const [seen] = host.pageLayers()
+    const listener = vi.fn(async () => undefined)
+    host.onLayersChange(listener)
+    const show = hideInsideInstance(layer)
+    for (const report of only.listeners) report({ nodeChanges: [{ type: 'PROPERTY_CHANGE', id: 'a', node: layer }] })
+
+    expect(listener).toHaveBeenCalledWith(['a'])
+    expect(await host.findLayer('a')).toBeNull()
+    expect([seen?.children(), seen?.colours()]).toEqual([[], []])
+    expect(await host.bindToken({ layerId: 'a', property: 'fill', paintIndex: 0, range: null }, 'role')).toBe('refused')
+    await host.showLayer('a')
+    show()
+    expect(await host.findLayer('a')).toMatchObject({ id: 'a' })
   })
 })
 
@@ -327,6 +355,26 @@ describe('binding a token', () => {
     expect(await host.bindToken({ layerId: 'note', property: 'text', paintIndex: 0, range: { start: 8, end: 13 } }, 'role')).toBe('bound')
     expect(setRangeFills.mock.calls).toEqual([[8, 13, [boundTo('role')]]])
     expect(figma.loadFontAsync.mock.invocationCallOrder[0]).toBeLessThan(setRangeFills.mock.invocationCallOrder[0] ?? 0)
+  })
+
+  it('writes nothing when the colour changes while it waits', async () => {
+    const blue = { ...solid(), color: { r: 0, g: 0, b: 1 } }
+    const segment = { characters: 'Pay', fills: [solid()] }
+    const { text, setRangeFills } = textNode('note', [segment])
+    text.getRangeFills = () => segment.fills
+    const layer = node('a', { fills: [solid()] })
+    const { figma, host } = openFigma({ pages: [page('page', [text, layer])], variables })
+    figma.loadFontAsync.mockImplementation(async () => { segment.fills = [blue] })
+    expect(await host.bindToken({ layerId: 'note', property: 'text', ...whole }, 'role')).toBe('changed')
+    expect(setRangeFills).not.toHaveBeenCalled()
+
+    const { getVariableByIdAsync } = figma.variables
+    figma.variables.getVariableByIdAsync = async (id) => {
+      layer.fills = [blue]
+      return getVariableByIdAsync(id)
+    }
+    expect(await host.bindToken({ layerId: 'a', property: 'fill', ...whole }, 'role')).toBe('changed')
+    expect(layer.fills).toEqual([blue])
   })
 
   it('writes nothing and says so when a font can not load', async () => {
@@ -387,7 +435,7 @@ describe('following changes', () => {
     const { figma, host, emit } = openFigma({ pages: [first, second] })
     const listener = vi.fn(async () => undefined)
     host.onLayersChange(listener)
-    const change = (id: string) => ({ nodeChanges: [{ type: 'DELETE', node: { id, removed: true } }] })
+    const change = (id: string) => ({ nodeChanges: [{ type: 'DELETE', id, node: { id, removed: true } }] })
     first.listeners.forEach((report) => { report(change('a')) })
     figma.currentPage = second
     emit('currentpagechange')

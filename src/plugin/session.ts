@@ -81,6 +81,7 @@ export function createSession({ host, send }: SessionOptions): Session {
   function showResults(document: CheckedDocument) {
     const judgement = judge(document)
     const { findings, collections, unknownTokens } = judgement
+    latestDetail = null
     selectedId = chooseSelected(shown?.findings ?? [], findings, selectedId)
     checkedDocument = document
     shown = judgement
@@ -172,7 +173,8 @@ export function createSession({ host, send }: SessionOptions): Session {
     if (runningCheck || !finding) return false
     selectedId = findingId
     clearNotices()
-    await host.showLayer(finding.layerId)
+    if (await host.findLayer(finding.layerId)) await host.showLayer(finding.layerId)
+    else problem = 'deleted'
     return true
   }
 
@@ -207,6 +209,7 @@ export function createSession({ host, send }: SessionOptions): Session {
 
     const { property, paintIndex, range } = current
     const outcome = await host.bindToken({ layerId, property, paintIndex, range }, tokenId)
+    if (outcome === 'changed') return showReread(document, layerId)
     if (outcome !== 'bound') {
       problem = outcome
       return true

@@ -1,6 +1,6 @@
 import type { CollectionChoice, Token } from '../rule/types'
 import type { BindOutcome, Host, Layer, LayerColour, PaintTarget, TextRange } from './host'
-import { createSeenNodes, type SeenNodes } from './seenNodes'
+import { createSeenNodes, isReachable, type SeenNodes } from './seenNodes'
 
 export const PANEL_WIDTH = 320
 
@@ -56,12 +56,12 @@ function readStrokes(node: SceneNode): LayerColour[] {
 }
 
 function toLayer(node: SceneNode, nodes: SeenNodes): Layer {
-  nodes.remember(node)
+  nodes.remember(node.id, node)
   return {
     id: node.id,
     name: node.name,
-    children: () => (!node.removed && 'children' in node ? node.children.map((child) => toLayer(child, nodes)) : []),
-    colours: () => (node.removed ? [] : [...readFills(node), ...readStrokes(node)]),
+    children: () => (isReachable(node) && 'children' in node ? node.children.map((child) => toLayer(child, nodes)) : []),
+    colours: () => (isReachable(node) ? [...readFills(node), ...readStrokes(node)] : []),
   }
 }
 
@@ -128,19 +128,30 @@ async function writePaint(node: SceneNode, { property, paintIndex }: PaintTarget
   } else throw new Error(`This layer has no ${property}`)
 }
 
+function describePaints(node: SceneNode, { property, range }: PaintTarget) {
+  if (property === 'text' && isText(node)) {
+    const { characters } = node
+    return JSON.stringify([characters, node.getRangeFills(range?.start ?? 0, range?.end ?? characters.length)])
+  }
+  const paints = property === 'stroke' ? 'strokes' in node && node.strokes : 'fills' in node && node.fills
+  return JSON.stringify(paints)
+}
+
 async function bindToken(nodes: SeenNodes, target: PaintTarget, tokenId: string): Promise<BindOutcome> {
   try {
-    const [node, variable] = await Promise.all([
-      nodes.find(target.layerId),
-      figma.variables.getVariableByIdAsync(tokenId),
-    ])
-    if (!node || !variable) return 'refused'
+    const node = await nodes.find(target.layerId)
+    if (!node) return 'refused'
+    const checked = describePaints(node, target)
+    const variable = await figma.variables.getVariableByIdAsync(tokenId)
+    if (!variable) return 'refused'
     if (target.property !== 'text' || !isText(node)) {
+      if (describePaints(node, target) !== checked) return 'changed'
       await writePaint(node, target, variable)
       return 'bound'
     }
     const range = target.range ?? { start: 0, end: node.characters.length }
     if (!(await loadFonts(node, range))) return 'font'
+    if (describePaints(node, target) !== checked) return 'changed'
     const fills = withToken(node.getRangeFills(range.start, range.end), target.paintIndex, variable)
     const isWholeText = range.start === 0 && range.end === node.characters.length
     if (!isWholeText && fills.some(isSeeThrough)) return 'opacity'
@@ -161,8 +172,8 @@ export function createFigmaHost(): Host {
     pageName: () => figma.currentPage.name,
     pageLayers: () => figma.currentPage.children.map((node) => toLayer(node, nodes)),
     selectedLayerIds: () =>
-      figma.currentPage.selection.map((node) => {
-        nodes.remember(node)
+      figma.currentPage.selection.filter(isReachable).map((node) => {
+        nodes.remember(node.id, node)
         return node.id
       }),
     findLayer: async (layerId) => {
@@ -235,8 +246,8 @@ export function createFigmaHost(): Host {
     },
     onLayersChange: (listener) => {
       const report = ({ nodeChanges }: NodeChangeEvent) => {
-        for (const { node } of nodeChanges) nodes.remember(node)
-        listener(nodeChanges.map(({ node }) => node.id)).catch(console.error)
+        for (const { id, node } of nodeChanges) nodes.remember(id, node)
+        listener(nodeChanges.map(({ id }) => id)).catch(console.error)
       }
       let page = figma.currentPage
       page.on('nodechange', report)

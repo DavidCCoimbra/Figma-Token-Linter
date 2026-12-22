@@ -307,7 +307,67 @@ describe('select', () => {
   })
 })
 
+describe('a listed layer deleted without an event', () => {
+  it('is called deleted when it is selected, and can be removed', async () => {
+    const { host, session, detail, findingOn, results } = await openChecked({ layers: [{ id: 'a', fills: [wrong] }, { id: 'b', fills: [wrong] }] })
+    const findingId = findingOn('b')
+    host.deleteByHand('b', { isEventLost: true })
+    await session.receive({ type: 'select', findingId })
+    expect(detail()).toEqual({ findingId, suggestions: [], problem: 'deleted' })
+    await session.receive({ type: 'remove', findingId })
+
+    expect(results().findings.map(({ layerId }) => layerId)).toEqual(['a'])
+  })
+})
+
+describe('a layer change that leaves the colours alone', () => {
+  it('reads no choices again and sends nothing', async () => {
+    const { host, messages } = await openChecked({ layers: [{ id: 'a', fills: [wrong] }] })
+    const loadChoices = vi.spyOn(host, 'loadChoices')
+    const sent = messages.length
+    host.editByHand('a', (layer) => { layer.children = [] })
+    await settle()
+
+    expect(loadChoices).not.toHaveBeenCalled()
+    expect(messages).toHaveLength(sent)
+  })
+})
+
 describe('apply', () => {
+  it('shows the new colour instead of writing over it when it changed meanwhile', async () => {
+    const { host, session, findingOn, results } = await openChecked({ layers: [{ id: 'a', fills: [wrong] }] })
+    vi.spyOn(host, 'bindToken').mockImplementation(async () => {
+      host.editByHand('a', (layer) => { layer.fills = [raw] }, { isEventLost: true })
+      return 'changed'
+    })
+    await session.receive({ type: 'apply', findingId: findingOn('a'), tokenId: actionPrimary.id })
+
+    expect(results()).toMatchObject({ fixedLayerName: null, findings: [{ layerId: 'a', kind: 'raw', hex: raw.hex }] })
+  })
+
+  it('sends no late suggestions for a finding that is already fixed', async () => {
+    const { host, session, messages, findingOn } = await openChecked({ layers: [{ id: 'a', fills: [wrong] }, { id: 'b', fills: [wrong] }] })
+    const [first, second] = [findingOn('a'), findingOn('b')]
+    const { resolveHexes, showLayer } = host
+    host.showLayer = async (layerId) => {
+      await settle()
+      await settle()
+      await showLayer(layerId)
+    }
+    host.resolveHexes = async (...asked) => {
+      await settle()
+      return resolveHexes(...asked)
+    }
+    const sent = messages.length
+    await Promise.all([
+      session.receive({ type: 'choose', collectionKey: 'legacy', choice: 'auto' }),
+      session.receive({ type: 'apply', findingId: first, tokenId: actionPrimary.id }),
+    ])
+
+    const details = messages.slice(sent).flatMap((message) => (message.type === 'detail' ? [message.detail.findingId] : []))
+    expect(details).toEqual([second])
+  })
+
   const layers: FakeLayer[] = ['a', 'b', 'c'].map((id) => ({ id, fills: [wrong] }))
   const applyTo = ({ session, findingOn }: Open, layerId: string) =>
     session.receive({ type: 'apply', findingId: findingOn(layerId), tokenId: actionPrimary.id })

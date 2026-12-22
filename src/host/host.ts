@@ -43,7 +43,7 @@ export interface PaintTarget {
   range: TextRange | null
 }
 
-export type BindOutcome = 'bound' | 'font' | 'opacity' | 'refused'
+export type BindOutcome = 'bound' | 'changed' | 'font' | 'opacity' | 'refused'
 
 export interface Host {
   pageName: () => string

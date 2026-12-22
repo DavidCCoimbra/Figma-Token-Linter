@@ -226,10 +226,10 @@ export function createFakeHost(options: FakeHostOptions): FakeHost {
       const collection = collections.find(({ key }) => key === token?.collectionKey)
       return token?.isRemote && collection ? { collection, token: toToken(token) } : null
     },
-    resolveHexes: async (_layerId, tokenIds) =>
+    resolveHexes: async (layerId, tokenIds) =>
       new Map(
         tokenIds.flatMap((tokenId): [string, string][] => {
-          const hex = resolve(tokenId)
+          const hex = find(layerId) && resolve(tokenId)
           return hex ? [[tokenId, hex]] : []
         }),
       ),
