@@ -33,7 +33,7 @@ Try it on a copy of your file first. If you have no file to try, [draw the sampl
 
 1. Select one or more layers, or nothing to check the whole page.
 2. Open the plugin and click **Check selection** or **Check page**.
-3. Click a finding. Figma selects the layer, and the plugin suggests role tokens with the same colour. If there are none, it says so.
+3. Click a finding. Figma selects the layer, and the plugin suggests role tokens with the same colour. If there are none, it says why. It may offer a role token with a very close colour, which changes the colour slightly, so it is never chosen for you.
 4. Choose a suggestion and click **Apply**. Cmd+Z, or Ctrl+Z on Windows, takes it back.
 
 The refresh button at the top right checks the same layers again. To check something else, open the menu at the top left and choose the page or your selection.
