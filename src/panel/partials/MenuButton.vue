@@ -2,6 +2,7 @@
 import { nextTick, shallowRef, useTemplateRef, watch } from 'vue'
 import type { MenuItem, MenuVariant } from '../menuItem'
 import { nextIndex } from '../nextIndex'
+import MenuOption from './MenuOption.vue'
 import PanelIcon from './PanelIcon.vue'
 
 interface Props {
@@ -116,21 +117,13 @@ watch(isOpen, (isNowOpen, _wasOpen, onCleanup) => {
       data-testid="menu"
       @keydown="handleKeydown"
     >
-      <button
+      <MenuOption
         v-for="item in items"
         :key="item.value"
-        type="button"
-        class="item"
-        role="menuitemradio"
-        tabindex="-1"
-        :aria-checked="item.value === value"
-        :aria-disabled="item.isDisabled"
-        :data-testid="item.testId"
-        @click="choose(item)"
-      >
-        {{ item.label }}
-        <PanelIcon v-if="item.value === value" name="check" />
-      </button>
+        :item="item"
+        :is-checked="item.value === value"
+        @click:option="choose(item)"
+      />
     </div>
   </div>
 </template>
@@ -201,35 +194,5 @@ watch(isOpen, (isNowOpen, _wasOpen, onCleanup) => {
 .dropdown .upwards {
   top: auto;
   bottom: 23px;
-}
-
-.item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  width: 100%;
-  height: 28px;
-  padding: 0 var(--space-8);
-  border-radius: var(--radius-5);
-}
-
-.item:hover,
-.item:focus-visible {
-  background: var(--surface-hover);
-}
-
-.item:focus-visible {
-  outline: var(--focus-ring);
-  outline-offset: -2px;
-}
-
-.item[aria-checked='true'] {
-  font-weight: var(--font-weight-medium);
-  background: var(--surface-selected);
-}
-
-.item[aria-disabled='true'] {
-  color: var(--text-muted);
-  background: none;
 }
 </style>

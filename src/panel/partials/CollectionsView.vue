@@ -2,8 +2,8 @@
 import { onMounted, useTemplateRef } from 'vue'
 import type { CollectionSummary, UnknownToken } from '../../messages'
 import type { CollectionChoice } from '../../rule/types'
+import BackBar from './BackBar.vue'
 import CollectionRow from './CollectionRow.vue'
-import IconButton from './IconButton.vue'
 import SectionHeading from './SectionHeading.vue'
 import UnknownTokenRow from './UnknownTokenRow.vue'
 
@@ -20,18 +20,15 @@ interface Emits {
 const { collections, unknownTokens } = defineProps<Props>()
 const emit = defineEmits<Emits>()
 
-const backButton = useTemplateRef<InstanceType<typeof IconButton>>('back')
+const backBar = useTemplateRef<InstanceType<typeof BackBar>>('back-bar')
 
 onMounted(() => {
-  backButton.value?.focus()
+  backBar.value?.focus()
 })
 </script>
 
 <template>
-  <header class="back-bar">
-    <IconButton ref="back" icon="arrow" label="Back to findings" data-testid="collections-back-button" @click="emit('click:back')" />
-    <h1 class="title">Token collections</h1>
-  </header>
+  <BackBar ref="back-bar" title="Token collections" @click:back="emit('click:back')" />
   <div class="content" role="region" aria-label="Token collections" tabindex="0">
     <p class="intro">
       Base tokens name a colour. Role tokens say what it is for. Auto decides token by token; choose Base or Role to decide for a
@@ -56,20 +53,6 @@ onMounted(() => {
 </template>
 
 <style scoped>
-.back-bar {
-  display: flex;
-  flex: none;
-  gap: var(--space-4);
-  align-items: center;
-  height: 41px;
-  padding: 0 var(--space-8);
-  border-bottom: var(--border-width-1) solid var(--border-default);
-}
-
-.title {
-  font-weight: var(--font-weight-semibold);
-}
-
 .content {
   flex: 1;
   min-height: 0;

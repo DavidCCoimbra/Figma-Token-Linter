@@ -3,6 +3,7 @@ import { computed, useTemplateRef } from 'vue'
 import { FIX_ACTION_LABELS, type FixAction } from '../fixAction'
 import { formatCount } from '../words'
 import PanelButton from './PanelButton.vue'
+import TextLink from './TextLink.vue'
 
 interface Props {
   unclassifiedCount: number
@@ -19,7 +20,7 @@ const { unclassifiedCount, fixedLayerName, action } = defineProps<Props>()
 const emit = defineEmits<Emits>()
 
 const fixedText = computed(() => (fixedLayerName === null ? '' : `Fixed ${fixedLayerName}`))
-const link = useTemplateRef<HTMLButtonElement>('link')
+const link = useTemplateRef<InstanceType<typeof TextLink>>('link')
 
 function sendAction({ detail: clickCount }: MouseEvent, chosenAction: FixAction) {
   if (clickCount < 2) emit('click:action', chosenAction)
@@ -36,16 +37,14 @@ defineExpose({
 <template>
   <footer class="actions">
     <p class="fixed" role="status" :title="fixedText">{{ fixedText }}</p>
-    <button
+    <TextLink
       v-if="fixedLayerName === null && unclassifiedCount > 0"
       ref="link"
-      type="button"
-      class="link"
       data-testid="unclassified-link"
       @click="emit('click:unclassified')"
     >
       {{ formatCount(unclassifiedCount) }} not classified
-    </button>
+    </TextLink>
     <PanelButton
       v-if="action"
       class="action"
@@ -76,23 +75,6 @@ defineExpose({
 
 .fixed:not(:empty) {
   padding: 0 var(--space-8);
-}
-
-.link {
-  height: 24px;
-  padding: 0 var(--space-8);
-  border-radius: var(--radius-5);
-  font-weight: var(--font-weight-medium);
-  color: var(--text-accent);
-}
-
-.link:hover {
-  text-decoration: underline;
-}
-
-.link:focus-visible {
-  outline: var(--focus-ring);
-  outline-offset: -2px;
 }
 
 .action {
