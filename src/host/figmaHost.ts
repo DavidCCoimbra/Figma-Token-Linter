@@ -29,37 +29,45 @@ function isChoice(value: unknown): value is CollectionChoice {
   return value === 'auto' || value === 'base' || value === 'role'
 }
 
-function readPaints(paints: readonly Paint[] | Mixed, place: ColourPlace): LayerColour[] {
+function readPaints(paints: readonly Paint[] | Mixed, styleId: string | Mixed, place: ColourPlace): LayerColour[] {
   if (paints === figma.mixed) return []
   return paints.flatMap((paint, paintIndex) =>
     paint.type === 'SOLID' && paint.visible !== false
-      ? [{ ...place, paintIndex, hex: toHex(paint.color), tokenId: paint.boundVariables?.color?.id ?? null }]
+      ? [
+          {
+            ...place,
+            paintIndex,
+            hex: toHex(paint.color),
+            tokenId: paint.boundVariables?.color?.id ?? null,
+            ...(typeof styleId === 'string' && styleId && { styleId }),
+          },
+        ]
       : [],
   )
 }
 
 function readFills(node: SceneNode): LayerColour[] {
   if (isText(node)) {
-    const segments = node.getStyledTextSegments(['fills'])
+    const segments = node.getStyledTextSegments(['fills', 'fillStyleId'])
     const isMixed = segments.length > 1
-    return segments.flatMap(({ fills, characters, start, end }) =>
-      readPaints(fills, {
+    return segments.flatMap(({ fills, fillStyleId, characters, start, end }) =>
+      readPaints(fills, fillStyleId, {
         property: 'text',
         range: isMixed ? { start, end } : null,
         words: isMixed ? characters : null,
       }),
     )
   }
-  return 'fills' in node ? readPaints(node.fills, { property: 'fill', range: null, words: null }) : []
+  return 'fills' in node ? readPaints(node.fills, node.fillStyleId, { property: 'fill', range: null, words: null }) : []
 }
 
-function isDefaultOutline({ hex, tokenId }: LayerColour) {
-  return hex === COMPONENT_SET_OUTLINE && tokenId === null
+function isDefaultOutline({ hex, tokenId, styleId }: LayerColour) {
+  return hex === COMPONENT_SET_OUTLINE && tokenId === null && !styleId
 }
 
 function readStrokes(node: SceneNode): LayerColour[] {
   if (!('strokes' in node)) return []
-  const strokes = readPaints(node.strokes, { property: 'stroke', range: null, words: null })
+  const strokes = readPaints(node.strokes, node.strokeStyleId, { property: 'stroke', range: null, words: null })
   return node.type === 'COMPONENT_SET' ? strokes.filter((stroke) => !isDefaultOutline(stroke)) : strokes
 }
 
@@ -208,6 +216,7 @@ export function createFigmaHost(): Host {
       const { key, name } = collection
       return { collection: { key, name }, token: toToken(variable, collection) }
     },
+    readStyleName: async (styleId) => (await figma.getStyleByIdAsync(styleId))?.name ?? null,
     resolveHexes: async (layerId, tokenIds) => {
       const [variables, node] = await Promise.all([
         Promise.all(tokenIds.map((tokenId) => figma.variables.getVariableByIdAsync(tokenId))),

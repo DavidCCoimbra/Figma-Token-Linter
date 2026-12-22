@@ -25,6 +25,7 @@ export interface Finding {
   words: string | null
   hex: string
   tokenName: string | null
+  styleId?: string
 }
 
 export interface CollectionSummary {
@@ -53,10 +54,15 @@ export interface Results {
   unknownTokens: readonly UnknownToken[]
 }
 
+export interface ColourStyle {
+  name: string | null
+}
+
 export interface FindingDetail {
   findingId: string
   suggestions: readonly Suggestion[]
   problem: Problem | null
+  style?: ColourStyle
 }
 
 export type PluginMessage =

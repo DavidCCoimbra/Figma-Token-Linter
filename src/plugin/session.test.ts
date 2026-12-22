@@ -526,6 +526,52 @@ describe('a change in the document', () => {
   })
 })
 
+describe('a colour that comes from a style', () => {
+  const styles = { brand: 'Brand/Green' }
+
+  it('is sent with the name of its style, or without one when it can not be read', async () => {
+    const opened = await openChecked({
+      layers: [{ id: 'a', fills: [raw], fillStyleId: 'brand' }, { id: 'b', fills: [raw], fillStyleId: 'gone' }, { id: 'c', fills: [raw] }],
+      styles,
+    })
+    const named = opened.detail().style
+    await opened.session.receive({ type: 'select', findingId: opened.findingOn('b') })
+    const unnamed = opened.detail().style
+    await opened.session.receive({ type: 'select', findingId: opened.findingOn('c') })
+
+    expect([named, unnamed, opened.detail().style]).toEqual([{ name: 'Brand/Green' }, { name: null }, undefined])
+  })
+
+  it('loses the style in the panel when it is removed in Figma', async () => {
+    const opened = await openChecked({ layers: [{ id: 'a', fills: [raw], fillStyleId: 'brand' }], styles })
+    opened.host.editByHand('a', (layer) => { delete layer.fillStyleId })
+    await settle()
+
+    expect(opened.detail()).toMatchObject({ findingId: opened.findingOn('a') })
+    expect(opened.detail().style).toBeUndefined()
+  })
+
+  it('is not replaced when a style was added after the check and Figma did not say so', async () => {
+    const opened = await openChecked({ layers: [{ id: 'a', fills: [wrong] }], styles })
+    opened.host.editByHand('a', (layer) => { layer.fillStyleId = 'brand' }, { isEventLost: true })
+    await opened.session.receive({ type: 'apply', findingId: opened.findingOn('a'), tokenId: actionPrimary.id })
+
+    expect(opened.host.writes()).toEqual([])
+    expect(opened.detail().style).toEqual({ name: 'Brand/Green' })
+  })
+
+  it('has its style back after an undo', async () => {
+    const opened = await openChecked({ layers: [{ id: 'a', fills: [wrong], fillStyleId: 'brand' }], styles })
+    await opened.session.receive({ type: 'apply', findingId: opened.findingOn('a'), tokenId: actionPrimary.id })
+    expect(foundOn(opened)).toEqual([])
+    await opened.session.receive({ type: 'undo' })
+    await settle()
+
+    expect(foundOn(opened)).toEqual(['a'])
+    expect(opened.detail().style).toEqual({ name: 'Brand/Green' })
+  })
+})
+
 describe('a check that fails', () => {
   const failure = new Error('Figma failed')
 

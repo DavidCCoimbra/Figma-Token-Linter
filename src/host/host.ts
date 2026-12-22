@@ -12,6 +12,7 @@ export interface LayerColour {
   words: string | null
   hex: string
   tokenId: string | null
+  styleId?: string
 }
 
 export interface Layer {
@@ -52,6 +53,7 @@ export interface Host {
   findLayer: (layerId: string) => Promise<Layer | null>
   readFileTokens: () => Promise<FileTokens>
   readLibraryToken: (tokenId: string) => Promise<LibraryToken | null>
+  readStyleName: (styleId: string) => Promise<string | null>
   resolveHexes: (layerId: string, tokenIds: readonly string[]) => Promise<ReadonlyMap<string, string>>
   bindToken: (target: PaintTarget, tokenId: string) => Promise<BindOutcome>
   commitUndo: () => void

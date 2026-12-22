@@ -109,10 +109,13 @@ export function createSession({ host, send }: SessionOptions): Session {
       return
     }
     const roleIds = tokens.filter(({ id }) => kinds.get(id) === 'role').map(({ id }) => id)
-    const hexByTokenId = await host.resolveHexes(use.layerId, roleIds)
+    const [hexByTokenId, style] = await Promise.all([
+      host.resolveHexes(use.layerId, roleIds),
+      use.styleId ? host.readStyleName(use.styleId).then((name) => ({ name })) : null,
+    ])
     if (latestDetail !== thisDetail) return
     const suggestions = nameSharedTokens(suggestTokens({ tokens, choices, use, hexByTokenId }), checked)
-    send({ type: 'detail', detail: { findingId: finding.id, suggestions, problem: shownProblem } })
+    send({ type: 'detail', detail: { findingId: finding.id, suggestions, problem: shownProblem, ...(style && { style }) } })
   }
 
   async function check(request: ScopeRequest) {

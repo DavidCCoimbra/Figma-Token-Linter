@@ -16,5 +16,10 @@ export function readColours(layer: Layer): FoundColour[] {
 }
 
 export function isSameColour(found: FoundColour, current: FoundColour): boolean {
-  return found.hex === current.hex && found.tokenId === current.tokenId && found.words === current.words
+  return (
+    found.hex === current.hex &&
+    found.tokenId === current.tokenId &&
+    found.styleId === current.styleId &&
+    found.words === current.words
+  )
 }

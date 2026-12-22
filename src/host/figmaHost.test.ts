@@ -40,7 +40,7 @@ function hideInsideInstance(hidden: StubNode) {
   return () => { Object.defineProperties(hidden, { removed: { value: removed, writable: true }, type: { value: type, writable: true } }) }
 }
 
-function textNode(id: string, segments: { characters: string; fills: unknown[] }[], properties: object = {}) {
+function textNode(id: string, segments: { characters: string; fills: unknown[]; fillStyleId?: string }[], properties: object = {}) {
   let start = 0
   const placed = segments.map((segment) => {
     const range = { start, end: start + segment.characters.length }
@@ -88,12 +88,14 @@ interface StubOptions {
   pages?: ReturnType<typeof page>[]
   variables?: ReturnType<typeof variable>[]
   collections?: { id: string; key: string; name: string; defaultModeId?: string }[]
+  styles?: { id: string; name: string }[]
 }
 
 function openFigma({
   pages = [page('page')],
   variables = [],
   collections = [{ id: 'collection', key: 'theme-key', name: 'Theme', defaultModeId: 'light' }],
+  styles = [],
 }: StubOptions = {}) {
   const listeners = new Map<string, (() => void)[]>()
   const stored = new Map<string, unknown>()
@@ -111,6 +113,7 @@ function openFigma({
     getNodeByIdAsync: (id: string) => nodes.get(id)?.removed ? new Promise(() => undefined) : Promise.resolve(nodes.get(id) ?? null),
     setCurrentPageAsync: vi.fn(async (next: ReturnType<typeof page>) => { figma.currentPage = next }),
     loadFontAsync: vi.fn(async () => undefined),
+    getStyleByIdAsync: async (id: string) => styles.find((style) => style.id === id) ?? null,
     commitUndo: vi.fn(),
     triggerUndo: vi.fn(),
     on: (type: string, listener: () => void) => listeners.set(type, [...(listeners.get(type) ?? []), listener]),
@@ -173,6 +176,26 @@ describe('reading layers', () => {
       { property: 'stroke', paintIndex: 2, tokenId: 'purple' },
     ])
     expect(frame).toMatchObject([{ property: 'stroke', hex: '9747FF' }])
+  })
+
+  it('gives each colour the style it comes from', () => {
+    const { text } = textNode('text', [
+      { characters: 'Pay ', fills: [solid()], fillStyleId: 'S:brand' },
+      { characters: 'now', fills: [solid()], fillStyleId: '' },
+    ])
+    const box = node('box', { fills: [solid()], fillStyleId: 'S:brand', strokes: [solid()], strokeStyleId: 'S:line' })
+    const styles = coloursOf(box, text).map((colours) => colours.map(({ property, words, styleId }) => [property, words, styleId]))
+
+    expect(styles).toEqual([
+      [['fill', null, 'S:brand'], ['stroke', null, 'S:line']],
+      [['text', 'Pay ', 'S:brand'], ['text', 'now', undefined]],
+    ])
+  })
+
+  it('reads the name of a style, or nothing when it is gone', async () => {
+    const { host } = openFigma({ styles: [{ id: 'S:brand', name: 'Brand/Green' }] })
+
+    expect(await Promise.all([host.readStyleName('S:brand'), host.readStyleName('S:gone')])).toEqual(['Brand/Green', null])
   })
 
   it('finds nothing in mixed or missing paints', () => {

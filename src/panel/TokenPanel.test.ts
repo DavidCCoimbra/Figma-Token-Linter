@@ -136,6 +136,27 @@ describe('results that nobody asked for', () => {
   })
 })
 
+describe('a colour from a style', () => {
+  const style = { name: 'Brand/Green' }
+
+  it.each([
+    ['names it and says what Apply does', {}, { style }, 'Uses the style Brand/Green. Apply replaces it on this layer.'],
+    ['says when only some words change', { words: 'Pay' }, { style }, 'Uses the style Brand/Green. Apply replaces it for these words.'],
+    ['works without a name', {}, { style: { name: null } }, 'Uses a colour style. Apply replaces it on this layer.'],
+    ['does not mention Apply when there is nothing to apply', {}, { style, suggestions: [] }, 'Uses the style Brand/Green.'],
+  ])('%s', async (_case, finding, changes, text) => {
+    const { find } = await openPanel(results({ findings: [makeFinding('a', finding)] }), detail('a', changes))
+
+    expect(find('style-note').text()).toBe(text)
+  })
+
+  it('shows no note for a colour without one', async () => {
+    const { find } = await openPanel(results(), detail('a'))
+
+    expect(find('style-note').exists()).toBe(false)
+  })
+})
+
 describe('the collections', () => {
   it('give the focus back to the button that opened them', async () => {
     const { find, click } = await openPanel(results(), detail('a'))

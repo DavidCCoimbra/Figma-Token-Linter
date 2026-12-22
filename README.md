@@ -30,13 +30,14 @@ Nothing in your file changes until you click **Apply**. The plugin makes no netw
 - **Base tokens:** the colour uses a token that names a colour, such as `green/600`, instead of one that says what it is for, such as `action/primary`.
 - **Raw colours:** the colour uses no token.
 
+A colour that comes from a colour style is listed too, unless the style uses a role token. The plugin names the style. **Apply** replaces it on that layer only, so to fix every layer that uses the style, change the style itself.
+
 Tokens it can't tell apart are counted as **not classified** and never reported. Open that link, or the collections button at the top, to set a whole collection to **Base** or **Role**.
 
 ### What it doesn't do yet
 
 - It suggests tokens from the file, and library tokens already used on the layers you check. It doesn't search the rest of a library.
 - It skips gradients, images, shadows and other effects, hidden layers inside instances, and vectors with a different fill for each region.
-- It doesn't know about colour styles. A layer that gets its colour from a style can show up under **Raw colours**, and **Apply** may disconnect the style. Leave those findings alone for now.
 
 ## Report a problem
 

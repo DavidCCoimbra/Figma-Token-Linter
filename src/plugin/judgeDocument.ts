@@ -23,8 +23,8 @@ export function judgeDocument(
   const findings = mistakes.flatMap(({ useId, kind, tokenName }): Finding[] => {
     const colour = coloursById.get(useId)
     if (!colour) return []
-    const { id, layerId, layerName, property, words, hex } = colour
-    return [{ id, kind, layerId, layerName, property, words, hex, tokenName }]
+    const { id, layerId, layerName, property, words, hex, styleId } = colour
+    return [{ id, kind, layerId, layerName, property, words, hex, tokenName, ...(styleId && { styleId }) }]
   })
 
   const summaries = new Map(

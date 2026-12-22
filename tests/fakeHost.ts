@@ -12,6 +12,7 @@ export interface FakePaint {
 export interface FakeText {
   words: string
   paints: FakePaint[]
+  styleId?: string
 }
 
 export interface FakeLayer {
@@ -19,6 +20,8 @@ export interface FakeLayer {
   name?: string
   fills?: FakePaint[]
   strokes?: FakePaint[]
+  fillStyleId?: string
+  strokeStyleId?: string
   text?: FakeText[]
   children?: FakeLayer[]
   bindOutcome?: BindOutcome
@@ -41,6 +44,7 @@ export interface FakeHostOptions {
   selectedIds?: string[]
   pageName?: string
   readCostMs?: number
+  styles?: Record<string, string>
 }
 
 export interface FakeEdit {
@@ -85,11 +89,11 @@ function wait(milliseconds: number): void {
   while (performance.now() < end);
 }
 
-function paintColours(paints: readonly FakePaint[], place: Pick<LayerColour, 'property' | 'range' | 'words'>): LayerColour[] {
+function paintColours(paints: readonly FakePaint[], styleId: string | undefined, place: Pick<LayerColour, 'property' | 'range' | 'words'>): LayerColour[] {
   return paints.flatMap((paint, paintIndex) =>
     paint.isHidden || paint.isGradient
       ? []
-      : [{ ...place, paintIndex, hex: paint.hex, tokenId: paint.tokenId ?? null }],
+      : [{ ...place, paintIndex, hex: paint.hex, tokenId: paint.tokenId ?? null, ...(styleId && { styleId }) }],
   )
 }
 
@@ -99,7 +103,7 @@ function textColours(segments: readonly FakeText[]): LayerColour[] {
     const range = { start, end: start + segment.words.length }
     start = range.end
     const isMixed = segments.length > 1
-    return paintColours(segment.paints, {
+    return paintColours(segment.paints, segment.styleId, {
       property: 'text',
       range: isMixed ? range : null,
       words: isMixed ? segment.words : null,
@@ -125,8 +129,20 @@ function targetPaints(layer: FakeLayer, target: PaintTarget): FakePaint[] {
   throw new Error('The range is not one text segment')
 }
 
+function detachStyle(layer: FakeLayer, { property, range }: PaintTarget): void {
+  if (property === 'fill') delete layer.fillStyleId
+  else if (property === 'stroke') delete layer.strokeStyleId
+  else {
+    let start = 0
+    for (const segment of layer.text ?? []) {
+      if (!range || range.start === start) delete segment.styleId
+      start += segment.words.length
+    }
+  }
+}
+
 export function createFakeHost(options: FakeHostOptions): FakeHost {
-  const { collections = [], tokens = [], readCostMs = 0 } = options
+  const { collections = [], tokens = [], readCostMs = 0, styles = {} } = options
   const tokensById = new Map(tokens.map((token) => [token.id, token]))
   const choices: Record<string, CollectionChoice> = {}
   const selectionListeners: (() => void)[] = []
@@ -159,8 +175,8 @@ export function createFakeHost(options: FakeHostOptions): FakeHost {
         reads += 1
         wait(readCostMs)
         return [
-          ...paintColours(layer.fills ?? [], { property: 'fill', range: null, words: null }),
-          ...paintColours(layer.strokes ?? [], { property: 'stroke', range: null, words: null }),
+          ...paintColours(layer.fills ?? [], layer.fillStyleId, { property: 'fill', range: null, words: null }),
+          ...paintColours(layer.strokes ?? [], layer.strokeStyleId, { property: 'stroke', range: null, words: null }),
           ...textColours(layer.text ?? []),
         ]
       },
@@ -226,6 +242,7 @@ export function createFakeHost(options: FakeHostOptions): FakeHost {
       const collection = collections.find(({ key }) => key === token?.collectionKey)
       return token?.isRemote && collection ? { collection, token: toToken(token) } : null
     },
+    readStyleName: async (styleId) => styles[styleId] ?? null,
     resolveHexes: async (layerId, tokenIds) =>
       new Map(
         tokenIds.flatMap((tokenId): [string, string][] => {
@@ -241,6 +258,7 @@ export function createFakeHost(options: FakeHostOptions): FakeHost {
       if (!paint || !hex) return 'refused'
       paint.tokenId = tokenId
       paint.hex = hex
+      detachStyle(layer, target)
       writes.push(target)
       announce([target.layerId])
       return 'bound'
