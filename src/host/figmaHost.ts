@@ -3,6 +3,7 @@ import type { BindOutcome, Host, Layer, LayerColour, PaintTarget, TextRange } fr
 import { createSeenNodes, isReachable, type SeenNodes } from './seenNodes'
 
 export const PANEL_WIDTH = 320
+const COMPONENT_SET_OUTLINE = '9747FF'
 
 type Mixed = typeof figma.mixed
 type AnyTextNode = TextNode | TextPathNode
@@ -51,8 +52,14 @@ function readFills(node: SceneNode): LayerColour[] {
   return 'fills' in node ? readPaints(node.fills, { property: 'fill', range: null, words: null }) : []
 }
 
+function isDefaultOutline({ hex, tokenId }: LayerColour) {
+  return hex === COMPONENT_SET_OUTLINE && tokenId === null
+}
+
 function readStrokes(node: SceneNode): LayerColour[] {
-  return 'strokes' in node ? readPaints(node.strokes, { property: 'stroke', range: null, words: null }) : []
+  if (!('strokes' in node)) return []
+  const strokes = readPaints(node.strokes, { property: 'stroke', range: null, words: null })
+  return node.type === 'COMPONENT_SET' ? strokes.filter((stroke) => !isDefaultOutline(stroke)) : strokes
 }
 
 function toLayer(node: SceneNode, nodes: SeenNodes): Layer {

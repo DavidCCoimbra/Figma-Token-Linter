@@ -158,6 +158,23 @@ describe('reading layers', () => {
     ])
   })
 
+  it('leaves out the outline Figma draws on a component set, and only that', () => {
+    const outline = solid({ color: { r: 151 / 255, g: 71 / 255, b: 1 } })
+    const boundOutline = { ...outline, boundVariables: { color: alias('purple') } }
+    const [untouched, restyled, frame] = coloursOf(
+      node('untouched', { type: 'COMPONENT_SET', fills: [], strokes: [outline] }),
+      node('restyled', { type: 'COMPONENT_SET', fills: [outline], strokes: [outline, solid(), boundOutline] }),
+      node('frame', { type: 'FRAME', fills: [], strokes: [outline] }),
+    )
+    expect(untouched).toEqual([])
+    expect(restyled).toMatchObject([
+      { property: 'fill', hex: '9747FF' },
+      { property: 'stroke', paintIndex: 1, hex: '0F7A5F' },
+      { property: 'stroke', paintIndex: 2, tokenId: 'purple' },
+    ])
+    expect(frame).toMatchObject([{ property: 'stroke', hex: '9747FF' }])
+  })
+
   it('finds nothing in mixed or missing paints', () => {
     expect(coloursOf(node('vector', { fills: mixed, strokes: [] }), node('group', { type: 'GROUP' }))).toEqual([[], []])
   })
