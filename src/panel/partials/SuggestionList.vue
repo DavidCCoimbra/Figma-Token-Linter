@@ -44,7 +44,7 @@ watch(
 
 <template>
   <ul ref="list" aria-label="Suggested tokens" @keydown="handleKeydown">
-    <li v-for="{ tokenId, name, hex, reason } in suggestions" :key="tokenId">
+    <li v-for="{ tokenId, name, hex, reason, collectionName } in suggestions" :key="tokenId">
       <button
         type="button"
         class="suggestion"
@@ -57,7 +57,10 @@ watch(
         <ColourSwatch :hex="hex" />
         <TokenName class="name" :name="name" />
         <PanelIcon v-if="tokenId === chosenTokenId" name="check" />
-        <span class="reason" :title="reason">{{ reason }}</span>
+        <span class="reason" :title="collectionName ? `${reason}, in ${collectionName}` : reason">
+          <span class="why">{{ reason }}</span>
+          <span v-if="collectionName" class="collection">, in {{ collectionName }}</span>
+        </span>
       </button>
     </li>
   </ul>
@@ -95,9 +98,22 @@ watch(
 .reason {
   grid-row: 2;
   grid-column: 2;
-  overflow: hidden;
+  display: flex;
+  min-width: 0;
   color: var(--text-muted);
+}
+
+.why,
+.collection {
+  flex: 0 1 auto;
+  overflow: hidden;
+  min-width: 0;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.why {
+  flex-shrink: 9999;
+  min-width: 40%;
 }
 </style>

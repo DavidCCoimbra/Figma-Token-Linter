@@ -54,6 +54,23 @@ describe('a check', () => {
     expect(opened.host.shownLayerIds()).toEqual([])
   })
 
+  it('names the collection only of suggested tokens that share a name', async () => {
+    const twin = { ...actionPrimary, id: 'twin', collectionKey: 'campaign' }
+    const opened = await openChecked({
+      layers: [{ id: 'a', fills: [wrong] }],
+      collections: [...collections, { key: 'campaign', name: 'Campaign' }],
+      tokens: [...tokens, twin],
+    })
+    const theme = collections.find(({ key }) => key === actionPrimary.collectionKey)?.name
+
+    expect(opened.detail().suggestions.map(({ name, collectionName }) => [name, collectionName])).toEqual([
+      ['action/primary', theme],
+      ['action/primary', 'Campaign'],
+      ['text/link', undefined],
+      ['surface/success', undefined],
+    ])
+  })
+
   it('sends no detail when nothing is wrong', async () => {
     const opened = open({ layers: [{ id: 'a' }] })
     await opened.session.receive({ type: 'check', scope: 'current' })

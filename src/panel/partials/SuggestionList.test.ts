@@ -1,6 +1,6 @@
 import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
-import { suggestions } from '../../../tests/panelSamples'
+import { makeSuggestion, suggestions } from '../../../tests/panelSamples'
 import SuggestionList from './SuggestionList.vue'
 
 describe('SuggestionList', () => {
@@ -10,6 +10,20 @@ describe('SuggestionList', () => {
     expect(rows.map((row) => row.attributes('aria-pressed'))).toEqual(['false', 'true', 'false'])
     expect(rows.map((row) => row.attributes('tabindex'))).toEqual(['-1', '0', '-1'])
     expect(rows[0]?.text()).toBe('action/primaryReason for action/primary')
+  })
+
+  it('names the collection after the reason when it is given', () => {
+    const twins = [
+      makeSuggestion('action/primary', { tokenId: 'a', reason: 'Same colour on this layer', collectionName: 'Theme' }),
+      makeSuggestion('text/link', { reason: 'Same colour on this layer' }),
+    ]
+    const rows = mount(SuggestionList, { props: { suggestions: twins, chosenTokenId: 'a' } }).findAll('[data-testid="suggestion"]')
+
+    expect(rows.map((row) => row.text())).toEqual([
+      'action/primarySame colour on this layer, in Theme',
+      'text/linkSame colour on this layer',
+    ])
+    expect(rows[0]?.find('.reason').attributes('title')).toBe('Same colour on this layer, in Theme')
   })
 
   it('moves the focus with the arrows and chooses only on a click', async () => {

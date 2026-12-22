@@ -55,4 +55,5 @@ export interface Suggestion {
   name: string
   hex: string
   reason: string
+  collectionName?: string
 }

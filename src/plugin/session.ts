@@ -5,6 +5,7 @@ import type { CollectionChoice, CollectionChoices } from '../rule/types'
 import { chooseSelected } from './chooseSelected'
 import type { ScopeTarget } from './findLayers'
 import { judgeDocument, type Judgement } from './judgeDocument'
+import { nameSharedTokens } from './nameSharedTokens'
 import { isSameColour, readColours } from './readColours'
 import { readDocument, type CheckedDocument } from './readDocument'
 import { rereadLayers } from './rereadLayers'
@@ -95,9 +96,10 @@ export function createSession({ host, send }: SessionOptions): Session {
     if (runningCheck || !checkedDocument || !shown || !finding) return
     const thisDetail = Symbol('detail')
     latestDetail = thisDetail
-    const { tokens, coloursByLayer } = checkedDocument
+    const checked = checkedDocument
+    const { tokens, coloursByLayer } = checked
     const { kinds } = shown
-    const choices = choicesFor(checkedDocument)
+    const choices = choicesFor(checked)
     const shownProblem = problem
     const use = coloursByLayer.get(finding.layerId)?.find(({ id }) => id === finding.id)
     if (!use) return
@@ -108,7 +110,7 @@ export function createSession({ host, send }: SessionOptions): Session {
     const roleIds = tokens.filter(({ id }) => kinds.get(id) === 'role').map(({ id }) => id)
     const hexByTokenId = await host.resolveHexes(use.layerId, roleIds)
     if (latestDetail !== thisDetail) return
-    const suggestions = suggestTokens({ tokens, choices, use, hexByTokenId })
+    const suggestions = nameSharedTokens(suggestTokens({ tokens, choices, use, hexByTokenId }), checked)
     send({ type: 'detail', detail: { findingId: finding.id, suggestions, problem: shownProblem } })
   }
 
