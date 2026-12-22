@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { expect, test } from '@playwright/test'
@@ -26,6 +26,7 @@ for (const [id, file] of [
 
 test('clip frames', async ({ page }) => {
   test.setTimeout(300_000)
+  rmSync(frames, { recursive: true, force: true })
   mkdirSync(frames, { recursive: true })
   await page.addStyleTag({ content: 'section:not(#clip) { display: none }' })
   const length = await page.evaluate<number>('window.clipLength')

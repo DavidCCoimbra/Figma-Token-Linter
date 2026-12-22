@@ -30,11 +30,13 @@ pnpm check
 pnpm build
 ```
 
+One test, "is checked in short chunks", measures time and can fail on a busy computer. Run it again on its own before you look for a bug: `pnpm accept 3`.
+
 | Command | What it does |
 |---|---|
 | `pnpm check` | Runs lint, types and all tests |
 | `pnpm build` | Writes `dist/code.js` and `dist/ui.html` |
-| `pnpm package` | Builds, then writes `dist/token-linter.zip` |
+| `pnpm package` | Builds, then writes `dist/token-linter.zip`. Needs the `zip` command |
 
 ## Where things are
 

@@ -1,12 +1,14 @@
 # Token linter
 
-**Find colours that use the wrong token, and fix them in a click.** A free Figma plugin for designers who work with base tokens and role tokens.
+**Find colours that use the wrong token, and fix them in a click.** A free plugin for Figma, for designers who work with base tokens and role tokens.
 
 ![In Figma, a Pay button's fill uses green/600. Token linter lists it with five other findings, and one click on Apply changes the fill to action/primary without changing the colour.](docs/media/hero.gif)
 
 [Download the plugin](https://github.com/DavidCCoimbra/Figma-Token-Linter/releases/latest) and [install it](#install) in Figma.
 
 ## Why
+
+Here a token is a colour variable in Figma. A **base token** names a colour. A **role token** says what the colour is for.
 
 A button filled with `green/600` looks the same as one filled with `action/primary`. Only the second one follows when you change what your primary action looks like. The first counts as "using a token", so it is easy to miss.
 
@@ -27,7 +29,7 @@ The plugin is now under **Plugins > Development > Token linter**. Only you can s
 
 ## First check
 
-Try it on a copy of your file first. If you have no file to try, [the sample file](demo/README.md) is a small ticket app with six mistakes in it.
+Try it on a copy of your file first. If you have no file to try, [draw the sample file](demo/README.md), a small ticket app with six mistakes in it.
 
 1. Select one or more layers, or nothing to check the whole page.
 2. Open the plugin and click **Check selection** or **Check page**.
@@ -45,7 +47,11 @@ Nothing in your file changes until you click **Apply**. The plugin makes no netw
 
 A colour that comes from a colour style is checked the same way, and the plugin names the style. **Apply** replaces the style only on that layer, or on those words. To fix every layer that uses it, change the style itself.
 
-Tokens it can't tell apart are counted as **not classified** and never reported. Click that count, or the collections button at the top, to set a whole collection to **Base** or **Role**.
+### How it tells base from role
+
+A token that points to another token is a role token. A token that others point to, or whose name ends in a number such as `600`, is a base token.
+
+When neither is true, the token is counted as **not classified** and never reported. To sort those yourself, click the **Token collections** button at the top right and set a whole collection to **Base** or **Role**.
 
 ## What it doesn't do yet
 

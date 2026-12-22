@@ -4,7 +4,7 @@
 
 **Tagline:** Find colours that use the wrong token
 
-**Short description:** Find colours that use the wrong token, or none, and fix them in a click. A free Figma plugin.
+**Short description:** Find colours that use the wrong token, or none, and fix them in a click. A free plugin for Figma.
 
 **Long description:**
 
@@ -29,7 +29,7 @@ It makes no network calls, and nothing changes until you click Apply. Free and o
 
 **Tags:** design tokens, variables, linter, design system, colour
 
-**GitHub description:** Figma plugin that finds colours using the wrong design token, or none, and fixes them in a click.
+**GitHub description:** Plugin for Figma that finds colours using the wrong design token, or none, and fixes them in a click.
 
 **GitHub topics:** figma, figma-plugin, design-tokens, design-systems, figma-variables, linter
 

@@ -592,7 +592,10 @@ async function draw() {
   const made = figma.root.getPluginData('sample') === 'tarnline'
   const first = figma.root.children[0]
   await first.loadAsync()
-  if (!made && (figma.root.children.length > 1 || first.children.length > 0)) {
+  const collections = await figma.variables.getLocalVariableCollectionsAsync()
+  const textStyles = await figma.getLocalTextStylesAsync()
+  const isEmpty = [figma.root.children.slice(1), first.children, collections, textStyles].every((items) => items.length === 0)
+  if (!made && !isEmpty) {
     figma.closePlugin('Run this in a new, empty file')
     return
   }
@@ -603,8 +606,8 @@ async function draw() {
   }
   await figma.setCurrentPageAsync(first)
   for (const node of [...first.children]) node.remove()
-  for (const collection of await figma.variables.getLocalVariableCollectionsAsync()) collection.remove()
-  for (const style of await figma.getLocalTextStylesAsync()) style.remove()
+  for (const collection of collections) collection.remove()
+  for (const style of textStyles) style.remove()
   figma.root.setPluginData('sample', 'tarnline')
 
   await makeTokens()

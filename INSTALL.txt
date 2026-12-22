@@ -1,0 +1,14 @@
+Token linter
+Find colours that use the wrong token, and fix them in a click.
+
+You need the Figma desktop app and a seat that can edit design files.
+
+1. Keep this folder somewhere permanent. Figma loads the plugin from it each time.
+2. In Figma, open a copy of a design file.
+3. Go to Plugins > Development > Import plugin from manifest... and choose manifest.json in this folder.
+4. Go to Plugins > Development > Token linter, then click Check page.
+
+To update the plugin, replace the files in this folder with the new ones.
+
+How it works, and where to report a problem:
+https://github.com/DavidCCoimbra/Figma-Token-Linter
