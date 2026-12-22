@@ -8,7 +8,7 @@
 
 **Long description:**
 
-A button filled with green/600 looks the same as one filled with action/primary, but only the second follows when your primary action changes. Token linter finds colours that use a base token where a role token belongs, and colours that use no token. It suggests role tokens with the same colour and applies the one you pick.
+A button filled with green/600 looks the same as one filled with action/primary, but only the second follows when your primary action changes. Token linter finds colours that use a base token where a role token belongs, and colours that use no token. It suggests role tokens with the same colour, or says why there are none, and applies the one you pick.
 
 **Full description:**
 
@@ -20,6 +20,8 @@ Token linter checks your selection or the whole page and lists:
 - Raw colours: colours tied to no token.
 
 Click a finding and Figma selects the layer. Pick one of the suggested role tokens, which have the same colour, and click Apply. Undo takes it back.
+
+If no role token has the colour, the plugin says why. It may offer one with a very close colour. Applying that one changes the colour slightly, so the plugin shows both colours and never picks it for you.
 
 It works with variables, and with colour styles made from them. You can mark a whole collection as base or role when the plugin can't tell.
 
