@@ -7,7 +7,7 @@
     "lint": "eslint . --max-warnings 0",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.figma.json && vue-tsc --noEmit -p tsconfig.panel.json && tsc --noEmit -p tsconfig.tests.json",
     "test": "vitest run",
-    "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm accept 4",
+    "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm accept 5",
     "build": "vite build -c vite.code.config.ts && vite build -c vite.panel.config.ts",
     "accept": "node scripts/accept.ts",
     "package": "pnpm build && zip -FS dist/token-linter.zip manifest.json README.md dist/code.js dist/ui.html"
