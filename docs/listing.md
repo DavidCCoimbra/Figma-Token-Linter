@@ -12,7 +12,7 @@ A button filled with green/600 looks the same as one filled with action/primary,
 
 **Full description:**
 
-A button filled with green/600 looks the same as one filled with action/primary. Only the second one follows when you change what your primary action looks like. The first counts as "using a token", so it is easy to miss.
+A button filled with green/600 looks the same as one filled with action/primary. Only the second one follows when you change what your primary action looks like. The first is easy to miss, because it does use a token.
 
 Token linter checks your selection or the whole page and lists:
 
@@ -21,7 +21,7 @@ Token linter checks your selection or the whole page and lists:
 
 Click a finding and Figma selects the layer. Pick one of the suggested role tokens, which have the same colour, and click Apply. Undo takes it back.
 
-If the file has no role token with the colour, the plugin searches the libraries added to it. If they have none either, it says why. It may offer one with a very close colour. Applying that one changes the colour slightly, so the plugin shows both colours and never picks it for you.
+If the file has no role token with the colour, the plugin searches the libraries added to it. If they have none either, it says why. It may offer one with a very close colour. Applying that one changes the colour slightly, so the plugin shows both colour values and never picks it for you.
 
 It works with variables, and with colour styles made from them. You can mark a whole collection as base or role when the plugin can't tell.
 
