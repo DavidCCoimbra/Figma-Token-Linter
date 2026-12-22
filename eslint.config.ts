@@ -26,4 +26,19 @@ export default defineConfig(
       ],
     },
   },
+  {
+    files: ['src/plugin/**/*.ts'],
+    rules: {
+      'no-restricted-globals': [
+        'error',
+        { name: 'figma', message: 'src/plugin reaches Figma only through Host.' },
+      ],
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [{ group: ['**/figmaHost', '@figma/*'], message: 'src/plugin reaches Figma only through Host.' }],
+        },
+      ],
+    },
+  },
 )

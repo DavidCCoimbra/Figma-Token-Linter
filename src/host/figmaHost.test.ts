@@ -1,0 +1,321 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { createFigmaHost } from './figmaHost'
+
+const mixed = Symbol('mixed')
+const green = { r: 15 / 255, g: 122 / 255, b: 95 / 255 }
+const alias = (id: string) => ({ type: 'VARIABLE_ALIAS', id })
+const solid = (extra: object = {}) => ({ type: 'SOLID', color: green, ...extra })
+const boundTo = (id: string) => solid({ boundVariables: { color: alias(id) } })
+const gradient = { type: 'GRADIENT_LINEAR', gradientStops: [] }
+
+interface StubNode {
+  id: string
+  type: string
+  removed: boolean
+  children?: StubNode[]
+  parent?: StubNode | null
+  [property: string]: unknown
+}
+
+function node(id: string, properties: object = {}): StubNode {
+  const created: StubNode = { id, name: `Layer ${id}`, type: 'RECTANGLE', removed: false, parent: null, ...properties }
+  created.setFillsAsync = async (fills: unknown) => { created.fills = fills }
+  created.setStrokesAsync = async (strokes: unknown) => { created.strokes = strokes }
+  for (const child of created.children ?? []) child.parent = created
+  return created
+}
+
+function textNode(id: string, segments: { characters: string; fills: unknown[] }[], properties: object = {}) {
+  let start = 0
+  const placed = segments.map((segment) => {
+    const range = { start, end: start + segment.characters.length }
+    start = range.end
+    return { ...segment, ...range }
+  })
+  const setRangeFills = vi.fn()
+  const text = node(id, {
+    type: 'TEXT',
+    characters: segments.map(({ characters }) => characters).join(''),
+    fills: segments.length > 1 ? mixed : segments[0]?.fills,
+    getStyledTextSegments: () => placed,
+    getRangeAllFontNames: () => [{ family: 'Inter', style: 'Regular' }],
+    getRangeFills: (from: number, to: number) => placed.find((segment) => segment.start === from && segment.end === to)?.fills ?? mixed,
+    setRangeFills,
+    ...properties,
+  })
+  return { text, setRangeFills }
+}
+
+function page(id: string, children: StubNode[] = []) {
+  const listeners = new Set<(event: object) => void>()
+  return Object.assign(node(id, { type: 'PAGE', name: `Page ${id}`, children, selection: [] }), {
+    listeners,
+    on: (_type: string, listener: (event: object) => void) => listeners.add(listener),
+    off: (_type: string, listener: (event: object) => void) => listeners.delete(listener),
+  })
+}
+
+function variable(id: string, properties: object = {}) {
+  return {
+    id,
+    name: id,
+    remote: false,
+    resolvedType: 'COLOR',
+    variableCollectionId: 'collection',
+    valuesByMode: { light: green },
+    scopes: ['ALL_SCOPES'],
+    resolveForConsumer: () => ({ value: green, resolvedType: 'COLOR' }),
+    ...properties,
+  }
+}
+
+interface StubOptions {
+  pages?: ReturnType<typeof page>[]
+  variables?: ReturnType<typeof variable>[]
+  collections?: { id: string; key: string; name: string }[]
+}
+
+function openFigma({
+  pages = [page('page')],
+  variables = [],
+  collections = [{ id: 'collection', key: 'theme-key', name: 'Theme' }],
+}: StubOptions = {}) {
+  const listeners = new Map<string, () => void>()
+  const stored = new Map<string, unknown>()
+  const nodes = new Map<string, StubNode>()
+  const add = (added: StubNode) => {
+    nodes.set(added.id, added)
+    added.children?.forEach(add)
+  }
+  pages.forEach(add)
+
+  const figma = {
+    mixed,
+    skipInvisibleInstanceChildren: false,
+    currentPage: pages[0],
+    getNodeByIdAsync: async (id: string) => nodes.get(id) ?? null,
+    setCurrentPageAsync: vi.fn(async (next: ReturnType<typeof page>) => { figma.currentPage = next }),
+    loadFontAsync: vi.fn(async () => undefined),
+    commitUndo: vi.fn(),
+    triggerUndo: vi.fn(),
+    on: (type: string, listener: () => void) => listeners.set(type, listener),
+    viewport: { scrollAndZoomIntoView: vi.fn() },
+    ui: { resize: vi.fn() },
+    clientStorage: {
+      getAsync: async (key: string) => stored.get(key),
+      setAsync: async (key: string, value: unknown) => { stored.set(key, value) },
+    },
+    variables: {
+      getLocalVariablesAsync: async () => variables.filter(({ remote }) => !remote),
+      getLocalVariableCollectionsAsync: async () => collections,
+      getVariableByIdAsync: async (id: string) => variables.find((found) => found.id === id) ?? null,
+      getVariableCollectionByIdAsync: async (id: string) => collections.find((found) => found.id === id) ?? null,
+      setBoundVariableForPaint: (paint: object, field: string, { id }: { id: string }) => ({
+        ...paint,
+        boundVariables: { [field]: alias(id) },
+      }),
+    },
+  }
+  vi.stubGlobal('figma', figma)
+  return { figma, host: createFigmaHost(), stored, emit: (type: string) => listeners.get(type)?.() }
+}
+
+const coloursOf = (...layers: StubNode[]) => openFigma({ pages: [page('page', layers)] }).host.pageLayers().map((layer) => layer.colours())
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
+
+describe('reading layers', () => {
+  it('skips hidden layers inside instances', () => {
+    expect(openFigma().figma.skipInvisibleInstanceChildren).toBe(true)
+  })
+
+  it('reads solid, visible fills and strokes with their place among the paints', () => {
+    const [colours] = coloursOf(node('a', {
+      fills: [gradient, { type: 'IMAGE' }, solid({ visible: false }), solid()],
+      strokes: [boundTo('green600')],
+    }))
+
+    expect(colours).toEqual([
+      { property: 'fill', paintIndex: 3, range: null, words: null, hex: '0F7A5F', tokenId: null },
+      { property: 'stroke', paintIndex: 0, range: null, words: null, hex: '0F7A5F', tokenId: 'green600' },
+    ])
+  })
+
+  it('finds nothing in mixed or missing paints', () => {
+    expect(coloursOf(node('vector', { fills: mixed, strokes: [] }), node('group', { type: 'GROUP' }))).toEqual([[], []])
+  })
+
+  it('reads each colour of mixed text with its words', () => {
+    const { text } = textNode('note', [{ characters: 'Leave by', fills: [solid()] }, { characters: ' 5 pm', fills: [boundTo('link')] }])
+
+    expect(coloursOf(text)[0]).toMatchObject([
+      { property: 'text', range: { start: 0, end: 8 }, words: 'Leave by', tokenId: null },
+      { property: 'text', range: { start: 8, end: 13 }, words: ' 5 pm', tokenId: 'link' },
+    ])
+  })
+
+  it('gives no range or words to text in one colour', () => {
+    const { text } = textNode('note', [{ characters: 'Pay', fills: [solid()] }])
+
+    expect(coloursOf(text)[0]).toMatchObject([{ property: 'text', range: null, words: null }])
+  })
+
+  it('finds nothing in a layer removed after it was listed', () => {
+    const frame = node('frame', { type: 'FRAME', fills: [solid()], children: [node('a')] })
+    const [layer] = openFigma({ pages: [page('page', [frame])] }).host.pageLayers()
+    expect(layer?.children().map(({ id }) => id)).toEqual(['a'])
+    frame.removed = true
+
+    expect(layer?.children()).toEqual([])
+    expect(layer?.colours()).toEqual([])
+  })
+
+  it('finds a layer by id, but not a page or an unknown id', async () => {
+    const { host } = openFigma({ pages: [page('page', [node('a')])] })
+
+    expect(await host.findLayer('a')).toMatchObject({ id: 'a', name: 'Layer a' })
+    expect(await Promise.all([host.findLayer('page'), host.findLayer('gone')])).toEqual([null, null])
+  })
+})
+
+describe('reading tokens', () => {
+  it('lists the colour collections and what each token points to, in every mode', async () => {
+    const { host } = openFigma({
+      collections: [{ id: 'collection', key: 'theme-key', name: 'Theme' }, { id: 'sizes', key: 'sizes-key', name: 'Sizes' }],
+      variables: [
+        variable('role', {
+          valuesByMode: {
+            light: alias('green600'),
+            dark: alias('green400'),
+            dim: { color: alias('green600'), opacity: alias('half') },
+            plain: { color: green, opacity: alias('half') },
+          },
+        }),
+      ],
+    })
+
+    expect(await host.readFileTokens()).toEqual({
+      collections: [{ key: 'theme-key', name: 'Theme' }],
+      tokens: [
+        { id: 'role', name: 'role', collectionKey: 'theme-key', isRemote: false, pointsTo: ['green600', 'green400'], scopes: ['ALL_SCOPES'] },
+      ],
+    })
+  })
+
+  it('reads a library colour token with its collection, and nothing else', async () => {
+    const { host } = openFigma({ variables: [variable('shared', { remote: true }), variable('size', { resolvedType: 'FLOAT' })] })
+
+    expect(await host.readLibraryToken('shared')).toMatchObject({
+      collection: { key: 'theme-key', name: 'Theme' },
+      token: { id: 'shared', isRemote: true, collectionKey: 'theme-key' },
+    })
+    expect(await Promise.all([host.readLibraryToken('size'), host.readLibraryToken('gone')])).toEqual([null, null])
+  })
+
+  it('resolves colours on the layer, and leaves out see-through and unreadable ones', async () => {
+    const resolvesTo = (value: object) => ({ resolveForConsumer: () => ({ value, resolvedType: 'COLOR' }) })
+    const { host } = openFigma({
+      pages: [page('page', [node('a')])],
+      variables: [variable('solid', resolvesTo({ ...green, a: 1 })), variable('faint', resolvesTo({ ...green, a: 0.5 }))],
+    })
+
+    expect(await host.resolveHexes('a', ['solid', 'faint', 'gone'])).toEqual(new Map([['solid', '0F7A5F']]))
+    expect(await host.resolveHexes('gone', ['solid'])).toEqual(new Map())
+  })
+})
+
+describe('binding a token', () => {
+  const variables = [variable('role')]
+  const whole = { paintIndex: 0, range: null }
+
+  it('changes one paint and keeps its opacity and the others', async () => {
+    const layer = node('a', { fills: [gradient, solid({ opacity: 0.5 })], strokes: [solid()] })
+    const { host } = openFigma({ pages: [page('page', [layer])], variables })
+
+    expect(await host.bindToken({ layerId: 'a', property: 'fill', paintIndex: 1, range: null }, 'role')).toBe('bound')
+    expect(layer.fills).toEqual([gradient, { ...boundTo('role'), opacity: 0.5 }])
+    expect(layer.strokes).toEqual([solid()])
+    expect(await host.bindToken({ layerId: 'a', property: 'stroke', ...whole }, 'role')).toBe('bound')
+    expect(layer.strokes).toEqual([boundTo('role')])
+  })
+
+  it('loads the fonts, then changes only the range of the text', async () => {
+    const { text, setRangeFills } = textNode('note', [{ characters: 'Leave by', fills: [solid()] }, { characters: ' 5 pm', fills: [solid()] }])
+    const { figma, host } = openFigma({ pages: [page('page', [text])], variables })
+
+    expect(await host.bindToken({ layerId: 'note', property: 'text', paintIndex: 0, range: { start: 8, end: 13 } }, 'role')).toBe('bound')
+    expect(setRangeFills.mock.calls).toEqual([[8, 13, [boundTo('role')]]])
+    expect(figma.loadFontAsync.mock.invocationCallOrder[0]).toBeLessThan(setRangeFills.mock.invocationCallOrder[0] ?? 0)
+  })
+
+  it('writes nothing and says so when a font can not load', async () => {
+    const { text, setRangeFills } = textNode('note', [{ characters: 'Pay', fills: [solid()] }])
+    const { figma, host } = openFigma({ pages: [page('page', [text])], variables })
+    figma.loadFontAsync.mockRejectedValue(new Error('No font'))
+
+    expect(await host.bindToken({ layerId: 'note', property: 'text', ...whole }, 'role')).toBe('font')
+    expect(setRangeFills).not.toHaveBeenCalled()
+  })
+
+  it('answers refused for any other failure', async () => {
+    const locked = node('locked', { fills: [solid()] })
+    locked.setFillsAsync = async () => { throw new Error('Read only') }
+    const { host } = openFigma({ pages: [page('page', [locked, node('image', { fills: [gradient] })])], variables })
+    const bind = (layerId: string, tokenId: string) => host.bindToken({ layerId, property: 'fill', ...whole }, tokenId)
+
+    expect(await Promise.all([bind('locked', 'role'), bind('image', 'role'), bind('gone', 'role'), bind('locked', 'gone')])).toEqual([
+      'refused', 'refused', 'refused', 'refused',
+    ])
+  })
+})
+
+describe('showing a layer', () => {
+  it('opens its page, selects it and brings it into view', async () => {
+    const layer = node('a')
+    const second = page('second', [node('frame', { type: 'FRAME', children: [layer] })])
+    const { figma, host } = openFigma({ pages: [page('first'), second] })
+    await host.showLayer('a')
+
+    expect(figma.currentPage).toBe(second)
+    expect(second.selection).toEqual([layer])
+    expect(figma.viewport.scrollAndZoomIntoView).toHaveBeenCalledWith([layer])
+  })
+
+  it('stays on the page when the layer is there', async () => {
+    const { figma, host } = openFigma({ pages: [page('page', [node('a')])] })
+    await host.showLayer('a')
+
+    expect(figma.setCurrentPageAsync).not.toHaveBeenCalled()
+    expect(host.selectedLayerIds()).toEqual(['a'])
+  })
+})
+
+describe('following changes', () => {
+  it('reports changed layers of the current page only', () => {
+    const [first, second] = [page('first'), page('second')]
+    const { figma, host, emit } = openFigma({ pages: [first, second] })
+    const listener = vi.fn(async () => undefined)
+    host.onLayersChange(listener)
+    const change = (id: string) => ({ nodeChanges: [{ type: 'DELETE', node: { id, removed: true } }] })
+    first.listeners.forEach((report) => { report(change('a')) })
+    figma.currentPage = second
+    emit('currentpagechange')
+    second.listeners.forEach((report) => { report(change('b')) })
+
+    expect(first.listeners.size).toBe(0)
+    expect(listener.mock.calls).toEqual([[['a']], [['b']]])
+  })
+})
+
+describe('collection choices', () => {
+  it('are kept under the key of the collection, and anything else there is ignored', async () => {
+    const { host, stored } = openFigma()
+    await host.saveChoice('theme-key', 'base')
+    stored.set('other-key', 'nonsense')
+
+    expect(stored.get('theme-key')).toBe('base')
+    expect(await host.loadChoices(['theme-key', 'other-key', 'new-key'])).toEqual({ 'theme-key': 'base' })
+  })
+})

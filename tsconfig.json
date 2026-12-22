@@ -12,6 +12,6 @@
     "noEmit": true,
     "types": []
   },
-  "include": ["src"],
+  "include": ["src/rule", "src/plugin", "src/host/host.ts", "src/messages.ts"],
   "exclude": ["src/**/*.test.ts"]
 }

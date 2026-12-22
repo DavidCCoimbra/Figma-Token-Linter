@@ -1,0 +1,230 @@
+import type { CollectionChoice, Token } from '../rule/types'
+import type { BindOutcome, Host, Layer, LayerColour, PaintTarget, TextRange } from './host'
+
+export const PANEL_WIDTH = 320
+
+type Mixed = typeof figma.mixed
+type AnyTextNode = TextNode | TextPathNode
+type ColourPlace = Pick<LayerColour, 'property' | 'range' | 'words'>
+
+function toHex({ r, g, b }: RGB) {
+  return [r, g, b]
+    .map((channel) =>
+      Math.round(channel * 255)
+        .toString(16)
+        .padStart(2, '0'),
+    )
+    .join('')
+    .toUpperCase()
+}
+
+function isText(node: SceneNode): node is AnyTextNode {
+  return node.type === 'TEXT' || node.type === 'TEXT_PATH'
+}
+
+function isChoice(value: unknown): value is CollectionChoice {
+  return value === 'auto' || value === 'base' || value === 'role'
+}
+
+function readPaints(paints: readonly Paint[] | Mixed, place: ColourPlace): LayerColour[] {
+  if (paints === figma.mixed) return []
+  return paints.flatMap((paint, paintIndex) =>
+    paint.type === 'SOLID' && paint.visible !== false
+      ? [{ ...place, paintIndex, hex: toHex(paint.color), tokenId: paint.boundVariables?.color?.id ?? null }]
+      : [],
+  )
+}
+
+function readFills(node: SceneNode): LayerColour[] {
+  if (isText(node)) {
+    const segments = node.getStyledTextSegments(['fills'])
+    const isMixed = segments.length > 1
+    return segments.flatMap(({ fills, characters, start, end }) =>
+      readPaints(fills, {
+        property: 'text',
+        range: isMixed ? { start, end } : null,
+        words: isMixed ? characters : null,
+      }),
+    )
+  }
+  return 'fills' in node ? readPaints(node.fills, { property: 'fill', range: null, words: null }) : []
+}
+
+function readStrokes(node: SceneNode): LayerColour[] {
+  return 'strokes' in node ? readPaints(node.strokes, { property: 'stroke', range: null, words: null }) : []
+}
+
+function toLayer(node: SceneNode): Layer {
+  return {
+    id: node.id,
+    name: node.name,
+    children: () => (!node.removed && 'children' in node ? node.children.map(toLayer) : []),
+    colours: () => (node.removed ? [] : [...readFills(node), ...readStrokes(node)]),
+  }
+}
+
+async function findNode(layerId: string): Promise<SceneNode | null> {
+  const node = await figma.getNodeByIdAsync(layerId)
+  return node && !node.removed && node.type !== 'PAGE' && node.type !== 'DOCUMENT' ? node : null
+}
+
+function findPage(node: SceneNode): PageNode | null {
+  let parent = node.parent
+  while (parent && parent.type !== 'PAGE') parent = parent.parent
+  return parent
+}
+
+function pointedColourIds(value: VariableValue): string[] {
+  if (typeof value !== 'object') return []
+  if ('type' in value && value.type === 'VARIABLE_ALIAS') return [value.id]
+  return 'color' in value && 'id' in value.color ? [value.color.id] : []
+}
+
+function toToken(variable: Variable, collectionKey: string): Token {
+  return {
+    id: variable.id,
+    name: variable.name,
+    collectionKey,
+    isRemote: variable.remote,
+    pointsTo: [...new Set(Object.values(variable.valuesByMode).flatMap(pointedColourIds))],
+    scopes: [...variable.scopes],
+  }
+}
+
+function opaqueHex(value: VariableValue): string | null {
+  if (typeof value !== 'object' || !('r' in value)) return null
+  return 'a' in value && value.a < 1 ? null : toHex(value)
+}
+
+function withToken(paints: readonly Paint[] | Mixed, paintIndex: number, variable: Variable): Paint[] {
+  const paint = paints === figma.mixed ? undefined : paints[paintIndex]
+  if (paints === figma.mixed || paint?.type !== 'SOLID') throw new Error('This paint is not one solid colour')
+  const bound = figma.variables.setBoundVariableForPaint(paint, 'color', variable)
+  return paints.map((other, index) => (index === paintIndex ? bound : other))
+}
+
+async function loadFonts(node: AnyTextNode, { start, end }: TextRange) {
+  try {
+    await Promise.all(node.getRangeAllFontNames(start, end).map((font) => figma.loadFontAsync(font)))
+    return true
+  } catch {
+    return false
+  }
+}
+
+async function writePaint(node: SceneNode, { property, paintIndex }: PaintTarget, variable: Variable) {
+  if (property === 'fill' && 'fills' in node) await node.setFillsAsync(withToken(node.fills, paintIndex, variable))
+  else if (property === 'stroke' && 'strokes' in node) {
+    await node.setStrokesAsync(withToken(node.strokes, paintIndex, variable))
+  } else throw new Error(`This layer has no ${property}`)
+}
+
+async function bindToken(target: PaintTarget, tokenId: string): Promise<BindOutcome> {
+  try {
+    const [node, variable] = await Promise.all([
+      findNode(target.layerId),
+      figma.variables.getVariableByIdAsync(tokenId),
+    ])
+    if (!node || !variable) return 'refused'
+    if (target.property !== 'text' || !isText(node)) {
+      await writePaint(node, target, variable)
+      return 'bound'
+    }
+    const range = target.range ?? { start: 0, end: node.characters.length }
+    if (!(await loadFonts(node, range))) return 'font'
+    const fills = node.getRangeFills(range.start, range.end)
+    node.setRangeFills(range.start, range.end, withToken(fills, target.paintIndex, variable))
+    return 'bound'
+  } catch {
+    return 'refused'
+  }
+}
+
+export function createFigmaHost(): Host {
+  figma.skipInvisibleInstanceChildren = true
+
+  return {
+    pageName: () => figma.currentPage.name,
+    pageLayers: () => figma.currentPage.children.map(toLayer),
+    selectedLayerIds: () => figma.currentPage.selection.map(({ id }) => id),
+    findLayer: async (layerId) => {
+      const node = await findNode(layerId)
+      return node && toLayer(node)
+    },
+    readFileTokens: async () => {
+      const [collections, variables] = await Promise.all([
+        figma.variables.getLocalVariableCollectionsAsync(),
+        figma.variables.getLocalVariablesAsync('COLOR'),
+      ])
+      const usedIds = new Set(variables.map(({ variableCollectionId }) => variableCollectionId))
+      const keys = new Map(collections.map(({ id, key }) => [id, key]))
+      return {
+        collections: collections.filter(({ id }) => usedIds.has(id)).map(({ key, name }) => ({ key, name })),
+        tokens: variables.map((variable) => toToken(variable, keys.get(variable.variableCollectionId) ?? '')),
+      }
+    },
+    readLibraryToken: async (tokenId) => {
+      const variable = await figma.variables.getVariableByIdAsync(tokenId)
+      if (variable?.resolvedType !== 'COLOR') return null
+      const collection = await figma.variables.getVariableCollectionByIdAsync(variable.variableCollectionId)
+      if (!collection) return null
+      const { key, name } = collection
+      return { collection: { key, name }, token: toToken(variable, key) }
+    },
+    resolveHexes: async (layerId, tokenIds) => {
+      const [variables, node] = await Promise.all([
+        Promise.all(tokenIds.map((tokenId) => figma.variables.getVariableByIdAsync(tokenId))),
+        findNode(layerId),
+      ])
+      if (!node) return new Map()
+      return new Map(
+        variables.flatMap((variable): [string, string][] => {
+          const hex = variable && opaqueHex(variable.resolveForConsumer(node).value)
+          return hex ? [[variable.id, hex]] : []
+        }),
+      )
+    },
+    bindToken,
+    commitUndo: () => {
+      figma.commitUndo()
+    },
+    undo: () => {
+      figma.triggerUndo()
+    },
+    showLayer: async (layerId) => {
+      const node = await findNode(layerId)
+      const page = node && findPage(node)
+      if (!page) return
+      if (page.id !== figma.currentPage.id) await figma.setCurrentPageAsync(page)
+      page.selection = [node]
+      figma.viewport.scrollAndZoomIntoView([node])
+    },
+    resize: (height) => {
+      figma.ui.resize(PANEL_WIDTH, height)
+    },
+    loadChoices: async (collectionKeys) => {
+      const saved = await Promise.all(
+        collectionKeys.map(async (key): Promise<[string, unknown]> => [key, await figma.clientStorage.getAsync(key)]),
+      )
+      return Object.fromEntries(
+        saved.flatMap(([key, choice]): [string, CollectionChoice][] => (isChoice(choice) ? [[key, choice]] : [])),
+      )
+    },
+    saveChoice: (collectionKey, choice) => figma.clientStorage.setAsync(collectionKey, choice),
+    onSelectionChange: (listener) => {
+      figma.on('selectionchange', listener)
+    },
+    onLayersChange: (listener) => {
+      const report = ({ nodeChanges }: NodeChangeEvent) => {
+        listener(nodeChanges.map(({ node }) => node.id)).catch(console.error)
+      }
+      let page = figma.currentPage
+      page.on('nodechange', report)
+      figma.on('currentpagechange', () => {
+        page.off('nodechange', report)
+        page = figma.currentPage
+        page.on('nodechange', report)
+      })
+    },
+  }
+}
