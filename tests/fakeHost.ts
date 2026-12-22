@@ -1,0 +1,289 @@
+import type { BindOutcome, Collection, Host, Layer, LayerColour, PaintTarget } from '../src/host/host'
+import type { CollectionChoice, Token } from '../src/rule/types'
+
+export interface FakePaint {
+  hex: string
+  tokenId?: string
+  opacity?: number
+  isHidden?: boolean
+  isGradient?: boolean
+}
+
+export interface FakeText {
+  words: string
+  paints: FakePaint[]
+}
+
+export interface FakeLayer {
+  id: string
+  name?: string
+  fills?: FakePaint[]
+  strokes?: FakePaint[]
+  text?: FakeText[]
+  children?: FakeLayer[]
+  bindOutcome?: BindOutcome
+}
+
+export interface FakeToken {
+  id: string
+  name: string
+  collectionKey: string
+  value: { hex: string } | { tokenId: string }
+  scopes?: string[]
+  isRemote?: boolean
+}
+
+export interface FakeHostOptions {
+  layers: FakeLayer[]
+  collections?: Collection[]
+  tokens?: FakeToken[]
+  selectedIds?: string[]
+  pageName?: string
+  readCostMs?: number
+}
+
+export interface FakeEdit {
+  isEventLost?: boolean
+}
+
+export interface FakeHost extends Host {
+  layerReads: () => number
+  writes: () => readonly PaintTarget[]
+  shownLayerIds: () => readonly string[]
+  heights: () => readonly number[]
+  layer: (layerId: string) => FakeLayer
+  document: () => readonly FakeLayer[]
+  selectByHand: (layerIds: string[]) => void
+  editByHand: (layerId: string, edit: (layer: FakeLayer) => void, options?: FakeEdit) => void
+  deleteByHand: (layerId: string, options?: FakeEdit) => void
+}
+
+export function toToken(token: FakeToken): Token {
+  return {
+    id: token.id,
+    name: token.name,
+    collectionKey: token.collectionKey,
+    isRemote: token.isRemote ?? false,
+    pointsTo: 'tokenId' in token.value ? [token.value.tokenId] : [],
+    scopes: token.scopes ?? ['ALL_SCOPES'],
+  }
+}
+
+export function flatten(layers: readonly FakeLayer[]): FakeLayer[] {
+  return layers.flatMap((layer) => [layer, ...flatten(layer.children ?? [])])
+}
+
+function copy<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value))
+}
+
+function wait(milliseconds: number): void {
+  const end = performance.now() + milliseconds
+  while (performance.now() < end);
+}
+
+function paintColours(paints: readonly FakePaint[], place: Pick<LayerColour, 'property' | 'range' | 'words'>): LayerColour[] {
+  return paints.flatMap((paint, paintIndex) =>
+    paint.isHidden || paint.isGradient
+      ? []
+      : [{ ...place, paintIndex, hex: paint.hex, tokenId: paint.tokenId ?? null }],
+  )
+}
+
+function textColours(segments: readonly FakeText[]): LayerColour[] {
+  let start = 0
+  return segments.flatMap((segment) => {
+    const range = { start, end: start + segment.words.length }
+    start = range.end
+    const isMixed = segments.length > 1
+    return paintColours(segment.paints, {
+      property: 'text',
+      range: isMixed ? range : null,
+      words: isMixed ? segment.words : null,
+    })
+  })
+}
+
+function targetPaints(layer: FakeLayer, target: PaintTarget): FakePaint[] {
+  if (target.property === 'fill') return layer.fills ?? []
+  if (target.property === 'stroke') return layer.strokes ?? []
+  const segments = layer.text ?? []
+  const { range } = target
+  if (!range) {
+    if (segments.length !== 1) throw new Error('Mixed text needs a range')
+    return segments[0]?.paints ?? []
+  }
+  let start = 0
+  for (const segment of segments) {
+    const end = start + segment.words.length
+    if (start === range.start && end === range.end) return segment.paints
+    start = end
+  }
+  throw new Error('The range is not one text segment')
+}
+
+export function createFakeHost(options: FakeHostOptions): FakeHost {
+  const { collections = [], tokens = [], pageName = 'Checkout', readCostMs = 0 } = options
+  const tokensById = new Map(tokens.map((token) => [token.id, token]))
+  const choices: Record<string, CollectionChoice> = {}
+  const selectionListeners: (() => void)[] = []
+  const layerListeners: ((layerIds: readonly string[]) => void)[] = []
+  const writes: PaintTarget[] = []
+  const shown: string[] = []
+  const heights: number[] = []
+  let current = copy(options.layers)
+  let steps = [copy(current)]
+  let selectedIds = options.selectedIds ?? []
+  let reads = 0
+
+  function find(layerId: string): FakeLayer | undefined {
+    return flatten(current).find((layer) => layer.id === layerId)
+  }
+
+  function resolve(tokenId: string): string | undefined {
+    const value = tokensById.get(tokenId)?.value
+    if (!value) return undefined
+    return 'hex' in value ? value.hex : resolve(value.tokenId)
+  }
+
+  function toLayer(layer: FakeLayer): Layer {
+    return {
+      id: layer.id,
+      name: layer.name ?? layer.id,
+      children: () => (layer.children ?? []).map(toLayer),
+      colours: () => {
+        reads += 1
+        wait(readCostMs)
+        return [
+          ...paintColours(layer.fills ?? [], { property: 'fill', range: null, words: null }),
+          ...paintColours(layer.strokes ?? [], { property: 'stroke', range: null, words: null }),
+          ...textColours(layer.text ?? []),
+        ]
+      },
+    }
+  }
+
+  function announce(layerIds: readonly string[]): void {
+    setTimeout(() => {
+      for (const listener of layerListeners) listener(layerIds)
+    }, 0)
+  }
+
+  function changedIds(before: readonly FakeLayer[], after: readonly FakeLayer[]): string[] {
+    const describe = (layers: readonly FakeLayer[]) =>
+      new Map(flatten(layers).map((layer) => [layer.id, JSON.stringify({ ...layer, children: null })]))
+    const old = describe(before)
+    const fresh = describe(after)
+    return [...new Set([...old.keys(), ...fresh.keys()])].filter((id) => old.get(id) !== fresh.get(id))
+  }
+
+  function commit(): void {
+    steps.push(copy(current))
+  }
+
+  function required(layerId: string): FakeLayer {
+    const layer = find(layerId)
+    if (!layer) throw new Error(`No layer ${layerId}`)
+    return layer
+  }
+
+  function without(layers: readonly FakeLayer[], layerId: string): FakeLayer[] {
+    return layers
+      .filter((layer) => layer.id !== layerId)
+      .map((layer) => (layer.children ? { ...layer, children: without(layer.children, layerId) } : layer))
+  }
+
+  return {
+    pageName: () => pageName,
+    pageLayers: () => current.map(toLayer),
+    selectedLayerIds: () => selectedIds,
+    findLayer: async (layerId) => {
+      const layer = find(layerId)
+      return layer ? toLayer(layer) : null
+    },
+    readFileTokens: async () => {
+      const local = tokens.filter((token) => !token.isRemote)
+      const remoteKeys = new Set(tokens.filter((token) => token.isRemote).map((token) => token.collectionKey))
+      return {
+        collections: collections.filter((collection) => !remoteKeys.has(collection.key)),
+        tokens: local.map(toToken),
+      }
+    },
+    readLibraryToken: async (tokenId) => {
+      const token = tokensById.get(tokenId)
+      const collection = collections.find(({ key }) => key === token?.collectionKey)
+      return token?.isRemote && collection ? { collection, token: toToken(token) } : null
+    },
+    resolveHexes: async (_layerId, tokenIds) =>
+      new Map(
+        tokenIds.flatMap((tokenId): [string, string][] => {
+          const hex = resolve(tokenId)
+          return hex ? [[tokenId, hex]] : []
+        }),
+      ),
+    bindToken: async (target, tokenId) => {
+      const layer = required(target.layerId)
+      if (layer.bindOutcome && layer.bindOutcome !== 'bound') return layer.bindOutcome
+      const paint = targetPaints(layer, target)[target.paintIndex]
+      const hex = resolve(tokenId)
+      if (!paint || !hex) return 'refused'
+      paint.tokenId = tokenId
+      paint.hex = hex
+      writes.push(target)
+      announce([target.layerId])
+      return 'bound'
+    },
+    commitUndo: commit,
+    undo: () => {
+      const before = current
+      const latest = steps[steps.length - 1] ?? []
+      if (changedIds(latest, current).length === 0 && steps.length > 1) steps = steps.slice(0, -1)
+      current = copy(steps[steps.length - 1] ?? [])
+      announce(changedIds(before, current))
+    },
+    showLayer: async (layerId) => {
+      shown.push(layerId)
+      selectedIds = [layerId]
+      for (const listener of selectionListeners) listener()
+    },
+    resize: (height) => {
+      heights.push(height)
+    },
+    loadChoices: async (keys) =>
+      Object.fromEntries(
+        keys.flatMap((key): [string, CollectionChoice][] => {
+          const choice = choices[key]
+          return choice ? [[key, choice]] : []
+        }),
+      ),
+    saveChoice: async (key, choice) => {
+      choices[key] = choice
+    },
+    onSelectionChange: (listener) => {
+      selectionListeners.push(listener)
+    },
+    onLayersChange: (listener) => {
+      layerListeners.push(listener)
+    },
+    layerReads: () => reads,
+    writes: () => writes,
+    shownLayerIds: () => shown,
+    heights: () => heights,
+    layer: (layerId) => copy(required(layerId)),
+    document: () => copy(current),
+    selectByHand: (layerIds) => {
+      selectedIds = layerIds
+      for (const listener of selectionListeners) listener()
+    },
+    editByHand: (layerId, edit, { isEventLost = false } = {}) => {
+      edit(required(layerId))
+      commit()
+      if (!isEventLost) announce([layerId])
+    },
+    deleteByHand: (layerId, { isEventLost = false } = {}) => {
+      current = without(current, layerId)
+      commit()
+      if (!isEventLost) announce([layerId])
+    },
+  }
+}
