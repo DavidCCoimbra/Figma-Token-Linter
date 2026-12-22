@@ -39,7 +39,7 @@ describe('the reason', () => {
     [['FRAME_FILL', 'SHAPE_FILL'], 'text', 'Points to green/600, but meant for fills'],
     [['ALL_FILLS'], 'stroke', 'Points to green/600, but meant for fills and text'],
     [['ALL_SCOPES'], 'fill', 'Points to green/600'],
-    [['EFFECT_COLOR'], 'fill', 'Points to green/600'],
+    [['EFFECT_COLOR'], 'fill', 'Points to green/600, but meant for effects'],
     [[], 'fill', 'Points to green/600'],
   ])('for scopes %j on a %s', (scopes, property, reason) => {
     expect(suggest([role('action', scopes)], { property })[0]?.reason).toBe(reason)
@@ -71,6 +71,10 @@ describe('the order', () => {
 
   it('puts a scope that says nothing before one meant for something else', () => {
     expect(names(suggest([role('link', ['TEXT_FILL']), role('action')]))).toEqual(['action', 'link'])
+  })
+
+  it.each([[['EFFECT_COLOR']], [[]]])('puts scopes %j, which leave the property out, after a token for everything', (scopes) => {
+    expect(names(suggest([role('shadow', scopes), role('action')]))).toEqual(['action', 'shadow'])
   })
 
   it.each<[ColourProperty, string]>([

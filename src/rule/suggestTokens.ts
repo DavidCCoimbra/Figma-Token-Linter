@@ -1,15 +1,18 @@
 import { classifyTokens } from './classifyTokens'
 import type { ColourProperty, Suggestion, SuggestionInput, Token } from './types'
 
-const PROPERTIES_BY_SCOPE: ReadonlyMap<string, readonly ColourProperty[]> = new Map([
+type Purpose = ColourProperty | 'effect'
+
+const PURPOSES_BY_SCOPE: ReadonlyMap<string, readonly Purpose[]> = new Map([
   ['ALL_FILLS', ['fill', 'text']],
   ['FRAME_FILL', ['fill']],
   ['SHAPE_FILL', ['fill']],
   ['TEXT_FILL', ['text']],
   ['STROKE_COLOR', ['stroke']],
+  ['EFFECT_COLOR', ['effect']],
 ])
 
-const PROPERTY_LABELS = { fill: 'fills', text: 'text', stroke: 'strokes' } as const satisfies Record<ColourProperty, string>
+const PURPOSE_LABELS = { fill: 'fills', text: 'text', stroke: 'strokes', effect: 'effects' } as const satisfies Record<Purpose, string>
 
 const PROPERTY_WORDS: Readonly<Record<ColourProperty, ReadonlySet<string>>> = {
   fill: new Set(['background', 'bg', 'fill', 'surface']),
@@ -17,13 +20,13 @@ const PROPERTY_WORDS: Readonly<Record<ColourProperty, ReadonlySet<string>>> = {
   stroke: new Set(['border', 'stroke', 'outline', 'divider']),
 }
 
-function meantFor(token: Token): ReadonlySet<ColourProperty> {
-  return new Set(token.scopes.flatMap((scope) => PROPERTIES_BY_SCOPE.get(scope) ?? []))
+function meantFor(token: Token): ReadonlySet<Purpose> {
+  return new Set(token.scopes.flatMap((scope) => PURPOSES_BY_SCOPE.get(scope) ?? []))
 }
 
-function rankScope(properties: ReadonlySet<ColourProperty>, property: ColourProperty) {
-  if (properties.has(property)) return 2
-  return properties.size === 0 ? 1 : 0
+function rankScope(token: Token, property: ColourProperty) {
+  if (meantFor(token).has(property)) return 2
+  return token.scopes.includes('ALL_SCOPES') ? 1 : 0
 }
 
 function nameFits(name: string, property: ColourProperty) {
@@ -31,10 +34,10 @@ function nameFits(name: string, property: ColourProperty) {
   return words.some((word) => PROPERTY_WORDS[property].has(word))
 }
 
-function describePurpose(properties: ReadonlySet<ColourProperty>, property: ColourProperty) {
-  if (properties.size === 0) return ''
-  if (properties.has(property)) return `, meant for ${PROPERTY_LABELS[property]}`
-  return `, but meant for ${[...properties].map((other) => PROPERTY_LABELS[other]).join(' and ')}`
+function describePurpose(purposes: ReadonlySet<Purpose>, property: ColourProperty) {
+  if (purposes.size === 0) return ''
+  if (purposes.has(property)) return `, meant for ${PURPOSE_LABELS[property]}`
+  return `, but meant for ${[...purposes].map((other) => PURPOSE_LABELS[other]).join(' and ')}`
 }
 
 export function suggestTokens({ tokens, choices, use, hexByTokenId }: SuggestionInput): readonly Suggestion[] {
@@ -47,16 +50,15 @@ export function suggestTokens({ tokens, choices, use, hexByTokenId }: Suggestion
       const hex = hexByTokenId.get(token.id)
       if (kinds.get(token.id) !== 'role' || hex?.toLowerCase() !== usedHex) return []
 
-      const properties = meantFor(token)
       const pointsToUsed = usedToken !== undefined && token.pointsTo.includes(usedToken.id)
       const reason = pointsToUsed
-        ? `Points to ${usedToken.name}${describePurpose(properties, use.property)}`
+        ? `Points to ${usedToken.name}${describePurpose(meantFor(token), use.property)}`
         : 'Same colour on this layer'
 
       return {
         suggestion: { tokenId: token.id, name: token.name, hex, reason },
         pointsRank: Number(pointsToUsed),
-        scopeRank: rankScope(properties, use.property),
+        scopeRank: rankScope(token, use.property),
         nameRank: Number(nameFits(token.name, use.property)),
       }
     })
