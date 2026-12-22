@@ -57,6 +57,8 @@ const THEME = {
   'art/window': ['slate/900', FILL],
 }
 
+const CAMPAIGN = { 'offer/highlight': '5B4BB7' }
+
 const SIZES = { 'space/4': 4, 'space/8': 8, 'space/12': 12, 'space/16': 16, 'space/20': 20, 'space/24': 24, 'radius/10': 10, 'radius/14': 14, 'radius/20': 20 }
 
 const TYPE = {
@@ -250,7 +252,7 @@ function ticketCode(parent, size) {
 }
 
 async function makeTokens() {
-  const [palette, theme, sizes] = ['Palette', 'Theme', 'Layout'].map((name) => figma.variables.createVariableCollection(name))
+  const [palette, theme, sizes, campaign] = ['Palette', 'Theme', 'Layout', 'Campaign'].map((name) => figma.variables.createVariableCollection(name))
   for (const [name, hex] of Object.entries(PALETTE)) {
     tokens[name] = figma.variables.createVariable(name, palette, 'COLOR')
     tokens[name].setValueForMode(palette.modes[0].modeId, rgb(hex))
@@ -263,6 +265,11 @@ async function makeTokens() {
   for (const [name, value] of Object.entries(SIZES)) {
     tokens[name] = figma.variables.createVariable(name, sizes, 'FLOAT')
     tokens[name].setValueForMode(sizes.modes[0].modeId, value)
+  }
+  for (const [name, hex] of Object.entries(CAMPAIGN)) {
+    tokens[name] = figma.variables.createVariable(name, campaign, 'COLOR')
+    tokens[name].setValueForMode(campaign.modes[0].modeId, rgb(hex))
+    tokens[name].scopes = FILL
   }
 
   const available = await figma.listAvailableFontsAsync()
@@ -588,6 +595,34 @@ async function drawTicket(page) {
   homeBar(view, 'surface/card')
 }
 
+async function drawOffer(page) {
+  const view = screen(page, 'Lakes weekend', 0)
+  use(view, kit.status)
+  await header(view, 'Lakes weekend', 'Fri 23 to Sun 25 Jan')
+
+  const picture = box(view, 'Picture', { w: 358, h: 220, x: 16, y: 124, radius: 20, clip: true })
+  landscape(picture, 358, 220, { train: 0.55 })
+  const price = box(view, 'Price tag', { flow: 'row', x: 32, y: 140, radius: 10, fill: '5B4BB7', pad: [8, 12, 8, 12] })
+  await write(price, '€32 return', 'Heading', 'text/on-action', { name: 'Price' })
+
+  const words = box(view, 'About', { flow: 'column', w: 358, x: 16, y: 368, gap: 8 })
+  await write(words, 'Ashmere to Pike End', 'Title', 'text/default', { w: 'fill' })
+  await write(words, 'Any train there on Friday, any train back on Sunday.', 'Body', 'text/muted', { w: 'fill' })
+
+  const seats = box(view, 'Seats badge', { flow: 'row', w: 358, x: 16, y: 476, gap: 12, pad: [12, 16, 12, 16], radius: 14, fill: '14AE5C', align: 'CENTER' })
+  icon(seats, 'train')
+  await write(seats, 'Seats left on every train', 'Strong', 'text/default', { w: 'fill' })
+  const deadline = box(view, 'Deadline notice', { flow: 'row', w: 358, x: 16, y: 536, gap: 12, pad: [12, 16, 12, 16], radius: 14, fill: 'FFEFC0', align: 'CENTER' })
+  icon(deadline, 'clock')
+  await write(deadline, 'Book by Thursday at 20:00', 'Body', 'text/default', { w: 'fill' })
+
+  const book = use(view, kit.button, { Label: 'Book the weekend' }, { name: 'Book button' })
+  book.x = 16
+  book.y = 752
+  book.resize(358, 52)
+  homeBar(view)
+}
+
 async function draw() {
   const made = figma.root.getPluginData('sample') === 'tarnline'
   const first = figma.root.children[0]
@@ -627,6 +662,13 @@ async function draw() {
   await drawChoose(app)
   await drawPay(app)
   await drawTicket(app)
+
+  const offers = figma.createPage()
+  offers.name = 'Offers'
+  await figma.setCurrentPageAsync(offers)
+  offers.backgrounds = [{ type: 'SOLID', color: rgb('DDE4E7') }]
+  await drawOffer(offers)
+  await figma.setCurrentPageAsync(app)
 
   for (const page of figma.root.children) for (const node of page.findAllWithCriteria({ types: ['FRAME', 'COMPONENT', 'COMPONENT_SET', 'INSTANCE'] })) node.expanded = false
   figma.viewport.scrollAndZoomIntoView(app.children)
