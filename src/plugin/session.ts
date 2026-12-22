@@ -10,7 +10,7 @@ import { nameSharedTokens } from './nameSharedTokens'
 import { isSameColour, readColours } from './readColours'
 import { readDocument, type CheckedDocument } from './readDocument'
 import { rereadLayers } from './rereadLayers'
-import { addLibraries, searchLibraries, summariseLibraries, type FoundLibraries } from './searchLibraries'
+import { addLibraries, searchLibraries, summariseLibraries, withoutCollections, type FoundLibraries } from './searchLibraries'
 
 interface SessionOptions {
   host: Host
@@ -88,7 +88,9 @@ export function createSession({ host, send }: SessionOptions): Session {
   }
 
   function listCollections(document: CheckedDocument, { collections }: Judgement): readonly CollectionSummary[] {
-    return libraries ? [...collections, ...summariseLibraries(document, libraries, choicesFor(document))] : collections
+    if (!libraries) return collections
+    const found = summariseLibraries(document, libraries, choicesFor(document))
+    return [...withoutCollections(collections, libraries.collections), ...found]
   }
 
   function findShown(findingId: string | null): Finding | undefined {
@@ -153,7 +155,7 @@ export function createSession({ host, send }: SessionOptions): Session {
     try {
       await describeFinding({ finding, document: checkedDocument, judgement: shown, shownProblem, isStale })
     } catch (error) {
-      if (!isStale() && isSearchShown)
+      if (!isStale() && (isSearchShown || librarySearch))
         showDetail({ findingId: finding.id, suggestions: [], problem: shownProblem, librarySearch: 'failed' })
       throw error
     }
@@ -167,14 +169,17 @@ export function createSession({ host, send }: SessionOptions): Session {
       showDetail({ findingId: finding.id, suggestions: [], problem: shownProblem })
       return
     }
-    const roleIds = new Set(tokens.filter(({ id }) => judgement.kinds.get(id) === 'role').map(({ id }) => id))
+    const roleIds = tokens.filter(({ id }) => judgement.kinds.get(id) === 'role').map(({ id }) => id)
     const [roleHexes, style] = await Promise.all([
-      host.resolveHexes(use.layerId, [...roleIds]),
+      host.resolveHexes(use.layerId, roleIds),
       use.styleId ? host.readStyleName(use.styleId).then((name) => ({ name })) : null,
     ])
     if (isStale()) return
-    const suggestFrom = (file: FileTokens, hexByTokenId: ReadonlyMap<string, string>) =>
-      nameSharedTokens(suggestTokens({ tokens: file.tokens, choices: choicesFor(document), use, hexByTokenId }), file)
+    const suggestFrom = ({ tokens: offered, collections }: FileTokens, hexes: ReadonlyMap<string, string>) =>
+      nameSharedTokens(suggestTokens({ tokens: offered, choices: choicesFor(document), use, hexByTokenId: hexes }), {
+        tokens: offered,
+        collections: [...collections, ...(libraries?.namedCollections ?? [])],
+      })
     const suggestions = suggestFrom(document, roleHexes)
     const detail: FindingDetail = { findingId: finding.id, suggestions, problem: shownProblem, ...(style && { style }) }
     if (suggestions.length > 0) {
@@ -187,10 +192,8 @@ export function createSession({ host, send }: SessionOptions): Session {
     const found = await librarySearch.answer
     if (isStale()) return
     const all = addLibraries(document, found)
-    const otherIds = all.tokens.filter(({ id }) => !roleIds.has(id)).map(({ id }) => id)
-    const otherHexes = await host.resolveHexes(use.layerId, otherIds)
+    const hexByTokenId = await host.resolveHexes(use.layerId, all.tokens.map(({ id }) => id))
     if (isStale()) return
-    const hexByTokenId = new Map([...roleHexes, ...otherHexes])
     const librarySuggestions = suggestFrom(all, hexByTokenId)
     if (librarySuggestions.length > 0) {
       showDetail({ ...detail, suggestions: librarySuggestions })

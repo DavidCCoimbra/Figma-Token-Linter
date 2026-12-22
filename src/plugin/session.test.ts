@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createFakeHost, type FakeHostOptions, type FakeLayer, type FakeLibrary, type FakeToken } from '../../tests/fakeHost'
 import { openSession } from '../../tests/openSession'
-import { actionPrimary, collections, green600, green700, highlight, surfaceSuccess, textLink, tokens } from '../../tests/samples'
+import { actionPrimary, collections, green600, highlight, surfaceSuccess, textLink, tokens } from '../../tests/samples'
 import type { Layer, LibraryTokens } from '../host/host'
 import type { ScopeRequest } from '../messages'
 
@@ -117,14 +117,14 @@ describe('a check', () => {
 describe('a colour with no suggestion', () => {
   const lone = { layers: [{ id: 'a', fills: [{ hex: 'FFE08A' }] }] }
 
-  it('is explained with the tokens that are not roles, resolved only then', async () => {
+  it('is explained with every token, resolved only then', async () => {
     const { host, session, detail } = open({ ...file, ...lone })
     const resolveHexes = vi.spyOn(host, 'resolveHexes')
     await session.receive({ type: 'check', scope: 'current' })
 
     expect(resolveHexes.mock.calls).toEqual([
       ['a', [actionPrimary.id, textLink.id, surfaceSuccess.id]],
-      ['a', [green600.id, green700.id, highlight.id]],
+      ['a', tokens.map(({ id }) => id)],
     ])
     expect(detail().gap).toEqual({ owner: { name: 'highlight', kind: 'unknown', collectionName: 'Legacy' }, closest: null })
   })
@@ -371,6 +371,66 @@ describe('a library search', () => {
 
     expect(own).toContainEqual({ key: 'brand', name: 'Brand', choice: 'auto', base: 0, role: 1, unknown: 0 })
     expect(opened.messages.find(({ type }) => type === 'collections')).toEqual({ type: 'collections', collections: own })
+  })
+
+  it('keeps the name and counts of its collection after a token of it is applied and undone', async () => {
+    const opened = await openChecked({ layers: [lost, { id: 'odd', fills: [{ hex: '123456' }] }], libraries: [brand] })
+    const row = { key: 'brand', name: 'Brand (Brand kit)', choice: 'auto', base: 1, role: 1, unknown: 0 }
+    await opened.session.receive({ type: 'apply', findingId: opened.findingOn('lost'), tokenId: danger.id })
+    expect(foundOn(opened)).toEqual(['odd'])
+    expect(opened.results().collections.filter(({ key }) => key === 'brand')).toEqual([row])
+
+    await opened.session.receive({ type: 'undo' })
+    await vi.waitFor(() => { expect(foundOn(opened)).toEqual(['lost', 'odd']) })
+    expect(opened.results().collections.filter(({ key }) => key === 'brand')).toEqual([row])
+  })
+
+  it('tells tokens of two libraries apart once layers use both, also after another check', async () => {
+    const twin: FakeToken = { ...danger, id: 'twin', collectionKey: 'second' }
+    const second: FakeLibrary = { name: 'Second kit', collections: [{ key: 'second', name: 'Brand' }], tokens: [twin] }
+    const opened = await openChecked({ layers: [lost, other, { id: 'last', fills: [raw] }], libraries: [brand, second] })
+    const names = () => opened.detail().suggestions.map(({ collectionName }) => collectionName)
+    await opened.session.receive({ type: 'apply', findingId: opened.findingOn('lost'), tokenId: danger.id })
+    await opened.session.receive({ type: 'apply', findingId: opened.findingOn('other'), tokenId: twin.id })
+    expect(names()).toEqual(['Brand (Brand kit)', 'Brand (Second kit)'])
+
+    await opened.session.receive({ type: 'check', scope: 'current' })
+    expect(names()).toEqual(['Brand (Brand kit)', 'Brand (Second kit)'])
+  })
+
+  it('answers with the colours that tokens have when it ends', async () => {
+    const opened = await startSearching()
+    const { resolveHexes } = opened.host
+    opened.host.resolveHexes = async (layerId, tokenIds) =>
+      new Map([...(await resolveHexes(layerId, tokenIds))].map(([id, hex]) => [id, id === textLink.id ? raw.hex : hex]))
+    opened.ends[0]?.({ collections: [], tokens: [] })
+    await opened.checked
+
+    expect(opened.detail().suggestions).toMatchObject([{ tokenId: textLink.id }])
+  })
+
+  it('that fails says nothing about a colour selected meanwhile', async () => {
+    const failure = new Error('Figma failed')
+    const opened = await startSearching()
+    let fail: () => void = () => undefined
+    opened.host.resolveHexes = () => new Promise((_, reject) => { fail = () => { reject(failure) } })
+    opened.ends[0]?.()
+    await settle()
+    opened.host.deleteByHand('matched', { isEventLost: true })
+    await opened.session.receive({ type: 'select', findingId: opened.findingOn('matched') })
+    fail()
+
+    await expect(opened.checked).rejects.toBe(failure)
+    expect(opened.detail()).toMatchObject({ findingId: opened.findingOn('matched'), problem: 'deleted' })
+  })
+
+  it('that is over leaves no earlier colour on screen when the next one can not be resolved', async () => {
+    const failure = new Error('Figma failed')
+    const opened = await openChecked({ layers: [lost, other], libraries: [brand] })
+    vi.spyOn(opened.host, 'resolveHexes').mockRejectedValue(failure)
+
+    await expect(opened.session.receive({ type: 'select', findingId: opened.findingOn('other') })).rejects.toBe(failure)
+    expect(opened.detail()).toMatchObject({ findingId: opened.findingOn('other'), suggestions: [], librarySearch: 'failed' })
   })
 
   it('that throws is said on screen, passed on, and tried again for the next colour', async () => {
