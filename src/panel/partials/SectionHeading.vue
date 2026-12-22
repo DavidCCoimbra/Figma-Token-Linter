@@ -19,7 +19,7 @@ const { title, count } = defineProps<Props>()
 <style scoped>
 .heading {
   display: flex;
-  gap: 7px;
+  gap: var(--space-6);
   align-items: center;
   height: 32px;
   padding: 0 var(--space-16);

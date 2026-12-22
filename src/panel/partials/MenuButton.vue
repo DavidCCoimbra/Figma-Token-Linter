@@ -147,7 +147,7 @@ watch(isOpen, (isNowOpen, _wasOpen, onCleanup) => {
   align-items: center;
   max-width: 100%;
   height: 24px;
-  padding: 0 var(--space-8);
+  padding: 0 var(--space-6) 0 var(--space-8);
   border-radius: var(--radius-5);
 }
 
@@ -183,7 +183,7 @@ watch(isOpen, (isNowOpen, _wasOpen, onCleanup) => {
   border: var(--border-width-1) solid var(--border-default);
   border-radius: var(--radius-8);
   background: var(--surface-panel);
-  box-shadow: 0 2px 5px rgb(0 0 0 / 15%), 0 5px 12px rgb(0 0 0 / 15%);
+  box-shadow: var(--shadow-menu);
 }
 
 .scope .menu {
