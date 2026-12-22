@@ -2,6 +2,15 @@
 
 Bug reports and small fixes are welcome. For a new check or a change to how the plugin behaves, open an issue first so we can agree on it before you write code.
 
+## Get the code
+
+Only the maintainer can push to this repository, so work on your own copy:
+
+1. [Fork the repository](https://github.com/DavidCCoimbra/Figma-Token-Linter/fork).
+2. Clone your fork and create a branch in it.
+3. Make the change, [check it](#check-it), and push the branch to your fork.
+4. Open a pull request to `main` here. The same checks run on it, and the maintainer reviews and merges it.
+
 ## Run it
 
 You need Node 24 or later, [pnpm](https://pnpm.io/installation), and the Figma desktop app.
