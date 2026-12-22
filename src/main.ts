@@ -1,4 +1,5 @@
 import { createFigmaHost, PANEL_WIDTH } from './host/figmaHost'
+import { reportProblem } from './host/reportProblem'
 import type { PanelMessage } from './messages'
 import { createSession } from './plugin/session'
 
@@ -12,8 +13,5 @@ const session = createSession({
 })
 
 figma.ui.onmessage = (message: PanelMessage) => {
-  session.receive(message).catch((error: unknown) => {
-    console.error(error)
-    figma.notify(`Token linter ran into a problem: ${String(error)}`, { error: true, timeout: 10_000 })
-  })
+  session.receive(message).catch(reportProblem)
 }

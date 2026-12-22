@@ -1,5 +1,6 @@
 import type { CollectionChoice, Token } from '../rule/types'
 import type { BindOutcome, Host, Layer, LayerColour, PaintTarget, TextRange } from './host'
+import { reportProblem } from './reportProblem'
 import { createSeenNodes, isReachable, type SeenNodes } from './seenNodes'
 
 export const PANEL_WIDTH = 320
@@ -254,7 +255,7 @@ export function createFigmaHost(): Host {
     onLayersChange: (listener) => {
       const report = ({ nodeChanges }: NodeChangeEvent) => {
         for (const { id, node } of nodeChanges) nodes.remember(id, node)
-        listener(nodeChanges.map(({ id }) => id)).catch(console.error)
+        listener(nodeChanges.map(({ id }) => id)).catch(reportProblem)
       }
       let page = figma.currentPage
       page.on('nodechange', report)
