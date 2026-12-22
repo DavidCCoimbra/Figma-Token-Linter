@@ -29,11 +29,11 @@ The plugin is now under **Plugins > Development > Token linter**. Only you can s
 
 ## First check
 
-Try it on a copy of your file first. If you have no file to try, [draw the sample file](demo/README.md), a small ticket app with six mistakes in it.
+Try it on a copy of your file first. If you have no file to try, [draw the sample file](demo/README.md), a small ticket app with mistakes in it.
 
 1. Select one or more layers, or nothing to check the whole page.
 2. Open the plugin and click **Check selection** or **Check page**.
-3. Click a finding. Figma selects the layer, and the plugin suggests role tokens with the same colour. If the file has none, it searches the libraries added to it, which can take a few seconds the first time. If they have none either, it says why. It may offer a role token with a very close colour, which changes the colour slightly, so it is never chosen for you.
+3. Click a finding. Figma selects the layer, and the plugin suggests role tokens with the same colour.
 4. Choose a suggestion and click **Apply**. Cmd+Z, or Ctrl+Z on Windows, takes it back.
 
 The refresh button at the top right checks the same layers again. To check something else, open the menu at the top left and choose the page or your selection.
@@ -47,17 +47,35 @@ Nothing in your file changes until you click **Apply**. The plugin makes no netw
 
 A colour that comes from a colour style is checked the same way, and the plugin names the style. **Apply** replaces the style only on that layer, or on those words. To fix every layer that uses it, change the style itself.
 
-### How it tells base from role
+## When your file has no match
+
+### It searches your libraries
+
+If no role token in the file has the colour, the plugin looks in the libraries added to it. This can take a few seconds the first time.
+
+![A green badge has a raw colour that no token in the file has. The plugin shows "Searching libraries", then suggests a token from a library. One click on Apply uses it.](docs/media/search-libraries.gif)
+
+### It says why, and offers the closest token
+
+If the libraries have no match either, the plugin tells you why: no token has the colour, or only a base token does. When a role token is so close that you would hardly see the difference, it shows both colours. Applying that one changes the colour slightly, so it is never chosen for you.
+
+![A yellow notice uses FFEFC0. The plugin says no role token has this colour, and offers surface/notice, FFF0C2, as very close.](docs/media/close-colour.gif)
+
+The plugin never creates or edits tokens. If one is missing, you decide whether to add it.
+
+## How it tells base from role
 
 A token that points to another token is a role token. A token that others point to, or whose name ends in a number such as `600`, is a base token.
 
 When neither is true, the token is counted as **not classified** and never reported. To sort those yourself, click the **Token collections** button at the top right and set a whole collection to **Base** or **Role**.
 
+![The colour of a price tag belongs to offer/highlight, which isn't classified. Setting its collection, Campaign, to Role turns the token into a suggestion, ready to apply.](docs/media/sort-tokens.gif)
+
 ## What it doesn't do yet
 
 - It checks colours only. Spacing, type and corner radius are not checked.
 - It fixes one finding at a time, and checks one page or selection at a time.
-- It searches libraries only when the file has no role token with the same colour. A library must be added to the file, and you need access to it.
+- It searches libraries only when the file has no role token with the same colour. A library must be added to the file, and you need access to it. Figma's own kits, such as Simple Design System, are searched only when a layer you check already uses one of their tokens.
 - It skips gradients, images, shadows and other effects, hidden layers inside instances, and vectors with a different fill for each region.
 
 ## Help and contributing
@@ -66,4 +84,4 @@ If something goes wrong or a finding looks wrong, [open an issue](https://github
 
 ## Licence
 
-[MIT](LICENSE)
+[MIT](LICENSE). The library clip shows a token from Figma's [Simple Design System](https://github.com/figma/sds).

@@ -35,4 +35,4 @@ It makes no network calls, and nothing changes until you click Apply. Free and o
 
 **GitHub topics:** figma, figma-plugin, design-tokens, design-systems, figma-variables, linter
 
-**Images:** `media/icon.png`, `media/icon-128.png`, `media/cover.png`, `media/before-after.png`, `media/fix-a-token.mp4`, `media/social-preview.png` (GitHub only)
+**Images:** `media/icon.png`, `media/icon-128.png`, `media/cover.png`, `media/before-after.png`, `media/fix-a-token.mp4`, `media/search-libraries.mp4`, `media/close-colour.mp4`, `media/sort-tokens.mp4`, `media/social-preview.png` (GitHub only)
