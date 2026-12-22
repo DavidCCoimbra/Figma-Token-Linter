@@ -1,3 +1,5 @@
+<img src="docs/media/icon-128.png" width="72" height="72" alt="Token linter icon">
+
 # Token linter
 
 **Find colours that use the wrong token, and fix them in a click.** A free plugin for Figma, for designers who work with base tokens and role tokens.
