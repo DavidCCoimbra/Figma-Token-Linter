@@ -10,7 +10,7 @@ import { nameSharedTokens } from './nameSharedTokens'
 import { isSameColour, readColours } from './readColours'
 import { readDocument, type CheckedDocument } from './readDocument'
 import { rereadLayers } from './rereadLayers'
-import { addLibraries, nameCollections, searchLibraries, summariseLibraries, withoutCollections, type FoundLibraries } from './searchLibraries'
+import { addLibraries, keepNames, nameCollections, searchLibraries, summariseLibraries, withoutCollections, type FoundLibraries } from './searchLibraries'
 
 interface SessionOptions {
   host: Host
@@ -144,9 +144,9 @@ export function createSession({ host, send }: SessionOptions): Session {
   }
 
   function keepLibraries(found: FoundLibraries) {
-    libraries = found
+    libraries = found.isComplete ? found : keepNames(found, libraries?.namedCollections ?? [])
     if (runningCheck || !checkedDocument || !shown) return
-    shown = judge(checkedDocument)
+    shown = { ...judge(checkedDocument), findings: shown.findings }
     send({
       type: 'collections',
       collections: listCollections(checkedDocument, shown),

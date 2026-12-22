@@ -279,6 +279,30 @@ describe('a library search', () => {
     expect(listed(opened).at(-1)).toEqual([...localKeys, 'brand'])
   })
 
+  it('that ends while a cancelled check waits still lets the next finding be selected', async () => {
+    const opened = await startSearching({ layers: [lost, other, ...slowPage(matched)], readCostMs: 1 })
+    const selected = opened.session.receive({ type: 'select', findingId: opened.findingOn('other') })
+    await vi.waitFor(() => { expect(opened.detail().findingId).toBe(opened.findingOn('other')) })
+    const next = opened.findingOn('matched')
+    const { finished } = await startCheck(opened)
+    opened.host.editByHand('other', (layer) => { layer.fills = [{ hex: '0F7A5F', tokenId: actionPrimary.id }] })
+    await settle()
+    const findLayer = opened.host.findLayer
+    let release: () => void = () => undefined
+    const held = new Promise<void>((resolve) => { release = resolve })
+    vi.spyOn(opened.host, 'findLayer').mockImplementation(async (id) => { await held; return findLayer(id) })
+    opened.host.editByHand('lost', (layer) => { layer.name = 'Renamed' })
+    await settle()
+    const cancelled = opened.session.receive({ type: 'cancel' })
+    opened.ends[0]?.()
+    await settle()
+    release()
+    await Promise.all([opened.checked, selected, cancelled, finished])
+
+    expect(foundOn(opened)).toEqual(['lost', 'matched'])
+    expect(opened.results().selectedId).toBe(next)
+  })
+
   it('still runs after a cancelled check, then answers', async () => {
     const opened = await startSearching({ layers: slowPage(lost), readCostMs: 1 })
     const { finished } = await startCheck(opened)
@@ -373,6 +397,23 @@ describe('a library search', () => {
     expect(opened.messages.find(({ type }) => type === 'collections')).toMatchObject({
       collections: own.map((row) => (row.key === 'brand' ? { ...row, name: 'Brand (Brand kit)' } : row)),
     })
+  })
+
+  it('keeps the library names when a later search fails', async () => {
+    const opened = await openChecked({
+      collections: [...collections, { key: 'brand', name: 'Brand' }],
+      tokens: [...tokens, { ...danger, isRemote: true }],
+      layers: [{ id: 'fine', fills: [{ hex: 'C02F1D', tokenId: danger.id }] }, { id: 'lost', fills: [{ hex: '123456' }] }],
+      libraries: [brand],
+    })
+    vi.spyOn(opened.host, 'readLibraries').mockResolvedValue({ collections: [], tokens: [], isComplete: false })
+    await opened.session.receive({ type: 'check', scope: 'current' })
+    const names = opened.messages.flatMap((message) => (message.type === 'collections' ? [message.collections.map(({ name }) => name)] : []))
+
+    expect(opened.detail().librarySearch).toBe('failed')
+    expect(names).toHaveLength(2)
+    expect(names[1]).toEqual(names[0])
+    expect(names[1]).toContain('Brand (Brand kit)')
   })
 
   it('names the library of a used token that is not classified, in the list and the explanation', async () => {
