@@ -143,12 +143,12 @@ watch(isOpen, (isNowOpen, _wasOpen, onCleanup) => {
 
 .trigger {
   display: flex;
-  gap: 4px;
+  gap: var(--space-4);
   align-items: center;
   max-width: 100%;
   height: 24px;
-  padding: 0 8px;
-  border-radius: 5px;
+  padding: 0 var(--space-8);
+  border-radius: var(--radius-5);
 }
 
 .trigger:focus-visible {
@@ -163,7 +163,7 @@ watch(isOpen, (isNowOpen, _wasOpen, onCleanup) => {
 }
 
 .scope .trigger {
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
 }
 
 .scope .trigger:hover {
@@ -180,8 +180,8 @@ watch(isOpen, (isNowOpen, _wasOpen, onCleanup) => {
   position: absolute;
   z-index: 1;
   padding: 3px;
-  border: 1px solid var(--border-default);
-  border-radius: 8px;
+  border: var(--border-width-1) solid var(--border-default);
+  border-radius: var(--radius-8);
   background: var(--surface-panel);
   box-shadow: 0 2px 5px rgb(0 0 0 / 15%), 0 5px 12px rgb(0 0 0 / 15%);
 }
@@ -209,8 +209,8 @@ watch(isOpen, (isNowOpen, _wasOpen, onCleanup) => {
   justify-content: space-between;
   width: 100%;
   height: 28px;
-  padding: 0 8px;
-  border-radius: 5px;
+  padding: 0 var(--space-8);
+  border-radius: var(--radius-5);
 }
 
 .item:hover,
@@ -224,7 +224,7 @@ watch(isOpen, (isNowOpen, _wasOpen, onCleanup) => {
 }
 
 .item[aria-checked='true'] {
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
   background: var(--surface-selected);
 }
 

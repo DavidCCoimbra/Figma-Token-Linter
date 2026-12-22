@@ -31,7 +31,7 @@ defineExpose({
   place-items: center;
   width: 24px;
   height: 24px;
-  border-radius: 5px;
+  border-radius: var(--radius-5);
 }
 
 .icon-button:hover {

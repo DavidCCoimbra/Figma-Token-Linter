@@ -15,7 +15,7 @@ const { hex } = defineProps<Props>()
   flex: none;
   width: 14px;
   height: 14px;
-  border: 1px solid rgb(128 128 128 / 45%);
-  border-radius: 3px;
+  border: var(--border-width-1) solid var(--border-swatch);
+  border-radius: var(--radius-3);
 }
 </style>

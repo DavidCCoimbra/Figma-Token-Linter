@@ -71,11 +71,11 @@ watch(
   display: grid;
   grid-template-rows: 15px 15px;
   grid-template-columns: 14px 244px 14px;
-  gap: 2px 8px;
+  gap: var(--space-2) var(--space-8);
   align-content: start;
   width: 100%;
   height: 44px;
-  padding: 6px 16px;
+  padding: var(--space-6) var(--space-16);
 }
 
 .suggestion:hover {
@@ -92,7 +92,7 @@ watch(
 }
 
 .name {
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
 }
 
 .reason {

@@ -63,8 +63,8 @@ defineExpose({
   flex: none;
   align-items: center;
   height: 41px;
-  padding: 0 8px;
-  border-top: 1px solid var(--border-default);
+  padding: 0 var(--space-8);
+  border-top: var(--border-width-1) solid var(--border-default);
 }
 
 .fixed {
@@ -75,14 +75,14 @@ defineExpose({
 }
 
 .fixed:not(:empty) {
-  padding: 0 8px;
+  padding: 0 var(--space-8);
 }
 
 .link {
   height: 24px;
-  padding: 0 8px;
-  border-radius: 5px;
-  font-weight: 500;
+  padding: 0 var(--space-8);
+  border-radius: var(--radius-5);
+  font-weight: var(--font-weight-medium);
   color: var(--text-accent);
 }
 

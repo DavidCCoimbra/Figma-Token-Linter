@@ -6,33 +6,73 @@
 
 :root {
   color-scheme: light;
-  --surface-panel: #ffffff;
-  --surface-subtle: #f5f5f5;
-  --surface-hover: #f5f5f5;
-  --surface-selected: #e5f4ff;
-  --border-default: #e6e6e6;
-  --text-default: #1e1e1e;
-  --text-muted: #6b6b6b;
-  --text-accent: #0768cf;
-  --text-on-accent: #ffffff;
-  --text-danger: #c4320a;
-  --action-primary: #0768cf;
-  --focus-ring: 2px solid var(--text-accent);
+  --base-neutral-0: #ffffff;
+  --base-neutral-100: #f5f5f5;
+  --base-neutral-200: #e6e6e6;
+  --base-neutral-300: #b3b3b3;
+  --base-neutral-600: #6b6b6b;
+  --base-neutral-700: #383838;
+  --base-neutral-750: #444444;
+  --base-neutral-800: #2c2c2c;
+  --base-neutral-900: #1e1e1e;
+  --base-azure-100: #e5f4ff;
+  --base-azure-300: #7cc4f8;
+  --base-azure-600: #0768cf;
+  --base-azure-900: #394360;
+  --base-red-300: #fca397;
+  --base-red-600: #c4320a;
+  --base-shadow-18: rgb(0 0 0 / 18%);
+  --base-swatch-edge: rgb(128 128 128 / 45%);
+  --surface-panel: var(--base-neutral-0);
+  --surface-subtle: var(--base-neutral-100);
+  --surface-hover: var(--base-neutral-100);
+  --surface-selected: var(--base-azure-100);
+  --border-default: var(--base-neutral-200);
+  --border-swatch: var(--base-swatch-edge);
+  --text-default: var(--base-neutral-900);
+  --text-muted: var(--base-neutral-600);
+  --text-accent: var(--base-azure-600);
+  --text-on-accent: var(--base-neutral-0);
+  --text-danger: var(--base-red-600);
+  --action-primary: var(--base-azure-600);
+  --shadow-colour-menu: var(--base-shadow-18);
+  --space-1: 1px;
+  --space-2: 2px;
+  --space-4: 4px;
+  --space-6: 6px;
+  --space-8: 8px;
+  --space-10: 10px;
+  --space-12: 12px;
+  --space-16: 16px;
+  --radius-2: 2px;
+  --radius-3: 3px;
+  --radius-5: 5px;
+  --radius-8: 8px;
+  --border-width-1: 1px;
+  --border-width-2: 2px;
+  --font-size-body: 11px;
+  --font-weight-regular: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --shadow-menu: 0 4px 12px 0 var(--shadow-colour-menu);
+  --focus-ring: var(--border-width-2) solid var(--text-accent);
 }
 
 .figma-dark {
   color-scheme: dark;
-  --surface-panel: #2c2c2c;
-  --surface-subtle: #383838;
-  --surface-hover: #383838;
-  --surface-selected: #394360;
-  --border-default: #444444;
-  --text-default: #f5f5f5;
-  --text-muted: #b3b3b3;
-  --text-accent: #7cc4f8;
-  --text-on-accent: #ffffff;
-  --text-danger: #fca397;
-  --action-primary: #0768cf;
+  --surface-panel: var(--base-neutral-800);
+  --surface-subtle: var(--base-neutral-700);
+  --surface-hover: var(--base-neutral-700);
+  --surface-selected: var(--base-azure-900);
+  --border-default: var(--base-neutral-750);
+  --border-swatch: var(--base-swatch-edge);
+  --text-default: var(--base-neutral-100);
+  --text-muted: var(--base-neutral-300);
+  --text-accent: var(--base-azure-300);
+  --text-on-accent: var(--base-neutral-0);
+  --text-danger: var(--base-red-300);
+  --action-primary: var(--base-azure-600);
+  --shadow-colour-menu: var(--base-shadow-18);
 }
 
 *,
@@ -50,7 +90,7 @@ body,
 body {
   margin: 0;
   overflow: hidden;
-  font: 400 11px/15px Inter, system-ui, sans-serif;
+  font: var(--font-weight-regular) var(--font-size-body)/15px Inter, system-ui, sans-serif;
   color: var(--text-default);
   background: var(--surface-panel);
   -webkit-font-smoothing: antialiased;

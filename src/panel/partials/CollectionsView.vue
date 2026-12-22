@@ -59,15 +59,15 @@ onMounted(() => {
 .back-bar {
   display: flex;
   flex: none;
-  gap: 4px;
+  gap: var(--space-4);
   align-items: center;
   height: 41px;
-  padding: 0 8px;
-  border-bottom: 1px solid var(--border-default);
+  padding: 0 var(--space-8);
+  border-bottom: var(--border-width-1) solid var(--border-default);
 }
 
 .title {
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
 }
 
 .content {
@@ -82,11 +82,11 @@ onMounted(() => {
 }
 
 .intro {
-  padding: 12px 16px 4px;
+  padding: var(--space-12) var(--space-16) var(--space-4);
   color: var(--text-muted);
 }
 
 .unknown {
-  border-top: 1px solid var(--border-default);
+  border-top: var(--border-width-1) solid var(--border-default);
 }
 </style>

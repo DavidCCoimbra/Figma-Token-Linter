@@ -22,10 +22,10 @@ const { token } = defineProps<Props>()
 .token {
   display: grid;
   grid-template-columns: 14px minmax(0, 1fr) fit-content(40%);
-  gap: 8px;
+  gap: var(--space-8);
   align-items: center;
   height: 28px;
-  padding: 0 16px;
+  padding: 0 var(--space-16);
   content-visibility: auto;
 }
 

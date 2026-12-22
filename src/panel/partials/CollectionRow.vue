@@ -45,15 +45,15 @@ const ITEMS = [
 .collection {
   display: grid;
   grid-template-columns: 192px 88px;
-  gap: 8px;
+  gap: var(--space-8);
   align-items: center;
   height: 44px;
-  padding: 0 16px;
+  padding: 0 var(--space-16);
 }
 
 .about {
   display: grid;
-  gap: 1px;
+  gap: var(--space-1);
   min-width: 0;
 }
 
@@ -65,7 +65,7 @@ const ITEMS = [
 }
 
 .name {
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
 }
 
 .summary {

@@ -16,9 +16,9 @@ const { variant = 'primary' } = defineProps<Props>()
 .button {
   flex: none;
   height: 24px;
-  padding: 0 10px;
-  border-radius: 5px;
-  font-weight: 500;
+  padding: 0 var(--space-10);
+  border-radius: var(--radius-5);
+  font-weight: var(--font-weight-medium);
 }
 
 .button:focus-visible {
@@ -32,7 +32,7 @@ const { variant = 'primary' } = defineProps<Props>()
 }
 
 .secondary {
-  border: 1px solid var(--border-default);
+  border: var(--border-width-1) solid var(--border-default);
   background: var(--surface-panel);
 }
 </style>

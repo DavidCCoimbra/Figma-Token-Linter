@@ -20,12 +20,12 @@ const { title, text, variant = 'notice' } = defineProps<Props>()
 <style scoped>
 .message {
   display: grid;
-  gap: 6px;
-  padding: 0 16px 8px;
+  gap: var(--space-6);
+  padding: 0 var(--space-16) var(--space-8);
 }
 
 .title {
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
 }
 
 .text {
@@ -33,8 +33,8 @@ const { title, text, variant = 'notice' } = defineProps<Props>()
 }
 
 .error {
-  gap: 2px;
-  padding-top: 10px;
+  gap: var(--space-2);
+  padding-top: var(--space-10);
 }
 
 .error .title {

@@ -36,7 +36,7 @@ const title = computed(() => `Checking ${describeScope(scope)}`)
   height: 4px;
   overflow: hidden;
   border: 0;
-  border-radius: 2px;
+  border-radius: var(--radius-2);
   appearance: none;
   background: var(--border-default);
 }
@@ -46,7 +46,7 @@ const title = computed(() => `Checking ${describeScope(scope)}`)
 }
 
 .progress::-webkit-progress-value {
-  border-radius: 2px;
+  border-radius: var(--radius-2);
   background: var(--text-accent);
 }
 

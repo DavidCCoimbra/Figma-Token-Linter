@@ -69,11 +69,11 @@ defineExpose({
 .scope-bar {
   display: flex;
   flex: none;
-  gap: 4px;
+  gap: var(--space-4);
   align-items: center;
   height: 41px;
-  padding: 0 8px;
-  border-bottom: 1px solid var(--border-default);
+  padding: 0 var(--space-8);
+  border-bottom: var(--border-width-1) solid var(--border-default);
 }
 
 .count {

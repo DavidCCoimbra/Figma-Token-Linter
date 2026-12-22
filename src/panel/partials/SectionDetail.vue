@@ -96,21 +96,21 @@ watch(
   flex: none;
   flex-direction: column;
   height: 173px;
-  border-top: 1px solid var(--border-default);
+  border-top: var(--border-width-1) solid var(--border-default);
 }
 
 .head {
   display: flex;
   flex: none;
-  gap: 6px;
+  gap: var(--space-6);
   align-items: center;
   height: 32px;
-  padding: 0 16px;
+  padding: 0 var(--space-16);
 }
 
 .name {
   overflow: hidden;
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -128,7 +128,7 @@ watch(
 }
 
 .style-note {
-  padding: 0 16px 8px;
+  padding: 0 var(--space-16) var(--space-8);
   overflow-wrap: anywhere;
 }
 

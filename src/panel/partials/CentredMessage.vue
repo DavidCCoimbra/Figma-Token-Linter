@@ -18,7 +18,7 @@ const { title } = defineProps<Props>()
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--space-8);
   align-items: center;
   justify-content: center;
   min-height: 0;
@@ -28,7 +28,7 @@ const { title } = defineProps<Props>()
 .title {
   max-width: 288px;
   overflow: hidden;
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
   text-overflow: ellipsis;
   white-space: nowrap;
 }

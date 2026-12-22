@@ -22,11 +22,11 @@ const { title, count } = defineProps<Props>()
   gap: 7px;
   align-items: center;
   height: 32px;
-  padding: 0 16px;
+  padding: 0 var(--space-16);
 }
 
 .title {
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
 }
 
 .count {

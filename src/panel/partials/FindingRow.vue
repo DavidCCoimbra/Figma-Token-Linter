@@ -48,7 +48,7 @@ const emit = defineEmits<Emits>()
   align-items: center;
   width: 100%;
   height: 28px;
-  padding-left: 16px;
+  padding-left: var(--space-16);
 }
 
 .row:hover {
@@ -66,8 +66,8 @@ const emit = defineEmits<Emits>()
 
 .layer {
   display: flex;
-  gap: 6px;
-  padding-right: 8px;
+  gap: var(--space-6);
+  padding-right: var(--space-8);
   min-width: 0;
 }
 
@@ -79,7 +79,7 @@ const emit = defineEmits<Emits>()
 }
 
 .row[aria-current='true'] .name {
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
 }
 
 .property,
