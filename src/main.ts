@@ -12,5 +12,8 @@ const session = createSession({
 })
 
 figma.ui.onmessage = (message: PanelMessage) => {
-  session.receive(message).catch(console.error)
+  session.receive(message).catch((error: unknown) => {
+    console.error(error)
+    figma.notify(`Token linter ran into a problem: ${String(error)}`, { error: true, timeout: 10_000 })
+  })
 }

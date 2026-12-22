@@ -3,6 +3,6 @@
   "compilerOptions": {
     "types": ["@figma/plugin-typings"]
   },
-  "include": ["src/main.ts", "src/host"],
+  "include": ["src/main.ts", "src/main.test.ts", "src/host"],
   "exclude": []
 }

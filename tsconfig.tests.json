@@ -6,5 +6,5 @@
     "types": ["node"]
   },
   "include": ["src", "tests", "scripts", "*.config.ts"],
-  "exclude": ["src/main.ts", "src/host/figmaHost.ts", "src/host/figmaHost.test.ts", "src/host/seenNodes.ts", "src/panel"]
+  "exclude": ["src/main.ts", "src/main.test.ts", "src/host/figmaHost.ts", "src/host/figmaHost.test.ts", "src/host/seenNodes.ts", "src/panel"]
 }
