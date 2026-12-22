@@ -1,0 +1,27 @@
+import { mount } from '@vue/test-utils'
+import { describe, expect, it } from 'vitest'
+import { suggestions } from '../../../tests/panelSamples'
+import SuggestionList from './SuggestionList.vue'
+
+describe('SuggestionList', () => {
+  it('shows each token with its reason and marks the chosen one', () => {
+    const rows = mount(SuggestionList, { props: { suggestions, chosenTokenId: 'text/link' } }).findAll('[data-testid="suggestion"]')
+
+    expect(rows.map((row) => row.attributes('aria-pressed'))).toEqual(['false', 'true', 'false'])
+    expect(rows.map((row) => row.attributes('tabindex'))).toEqual(['-1', '0', '-1'])
+    expect(rows[0]?.text()).toBe('action/primaryReason for action/primary')
+  })
+
+  it('moves the focus with the arrows and chooses only on a click', async () => {
+    const wrapper = mount(SuggestionList, { props: { suggestions, chosenTokenId: 'action/primary' }, attachTo: document.body })
+    const [first, second] = wrapper.findAll<HTMLButtonElement>('[data-testid="suggestion"]')
+    first?.element.focus()
+    await first?.trigger('keydown', { key: 'ArrowDown' })
+    expect(document.activeElement).toBe(second?.element)
+    expect(wrapper.emitted('click:suggestion')).toBeUndefined()
+    await second?.trigger('click')
+
+    expect(wrapper.emitted('click:suggestion')).toEqual([['text/link']])
+    wrapper.unmount()
+  })
+})

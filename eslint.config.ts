@@ -1,11 +1,18 @@
 import js from '@eslint/js'
 import { defineConfig, globalIgnores } from 'eslint/config'
+import vue from 'eslint-plugin-vue'
 import tseslint from 'typescript-eslint'
 
 export default defineConfig(
   globalIgnores(['dist', '.claude']),
   js.configs.recommended,
   tseslint.configs.strict,
+  vue.configs['flat/essential'],
+  {
+    files: ['src/panel/**/*.vue'],
+    languageOptions: { parserOptions: { parser: tseslint.parser } },
+    rules: { 'no-undef': 'off' },
+  },
   {
     files: ['src/rule/**/*.ts'],
     rules: {
