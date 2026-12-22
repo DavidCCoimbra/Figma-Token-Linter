@@ -1,0 +1,14 @@
+.DS_Store
+.env
+.env.*
+!.env.example
+node_modules/
+/dist
+qa-videos/
+*.webm
+test-results/
+playwright-report/
+.claude/settings.local.json
+.claude/skills/
+.claude/plans/
+.claude/worktrees/
