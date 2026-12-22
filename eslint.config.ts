@@ -36,7 +36,7 @@ export default defineConfig(
       'no-restricted-imports': [
         'error',
         {
-          patterns: [{ group: ['**/figmaHost', '@figma/*'], message: 'src/plugin reaches Figma only through Host.' }],
+          patterns: [{ group: ['**/figmaHost', '**/seenNodes', '@figma/*'], message: 'src/plugin reaches Figma only through Host.' }],
         },
       ],
     },

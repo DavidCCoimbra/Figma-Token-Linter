@@ -101,7 +101,7 @@ function openFigma({
     mixed,
     skipInvisibleInstanceChildren: false,
     currentPage: pages[0],
-    getNodeByIdAsync: async (id: string) => nodes.get(id) ?? null,
+    getNodeByIdAsync: (id: string) => nodes.get(id)?.removed ? new Promise(() => undefined) : Promise.resolve(nodes.get(id) ?? null),
     setCurrentPageAsync: vi.fn(async (next: ReturnType<typeof page>) => { figma.currentPage = next }),
     loadFontAsync: vi.fn(async () => undefined),
     commitUndo: vi.fn(),
@@ -231,6 +231,33 @@ describe('reading tokens', () => {
 
     expect(await host.resolveHexes('a', ['solid', 'faint', 'gone'])).toEqual(new Map([['solid', '0F7A5F']]))
     expect(await host.resolveHexes('gone', ['solid'])).toEqual(new Map())
+  })
+})
+
+describe('finding a layer that was deleted', () => {
+  it('answers without asking Figma, which waits for its server', async () => {
+    const layer = node('a')
+    const { host } = openFigma({ pages: [page('page', [layer])] })
+    host.pageLayers()
+    layer.removed = true
+    expect(await host.findLayer('a')).toBeNull()
+
+    layer.removed = false
+    expect((await host.findLayer('a'))?.id).toBe('a')
+  })
+
+  it('knows a selected layer and one named in a change', async () => {
+    const [selected, added] = [node('selected'), node('added')]
+    const only = page('page', [selected, added])
+    only.selection = [selected]
+    const { host } = openFigma({ pages: [only] })
+    host.selectedLayerIds()
+    host.onLayersChange(async () => undefined)
+    for (const listener of only.listeners) listener({ nodeChanges: [{ type: 'CREATE', node: added }] })
+    selected.removed = true
+    added.removed = true
+
+    expect(await Promise.all([host.findLayer('selected'), host.findLayer('added')])).toEqual([null, null])
   })
 })
 

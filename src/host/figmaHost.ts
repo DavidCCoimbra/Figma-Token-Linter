@@ -1,5 +1,6 @@
 import type { CollectionChoice, Token } from '../rule/types'
 import type { BindOutcome, Host, Layer, LayerColour, PaintTarget, TextRange } from './host'
+import { createSeenNodes, type SeenNodes } from './seenNodes'
 
 export const PANEL_WIDTH = 320
 
@@ -54,18 +55,14 @@ function readStrokes(node: SceneNode): LayerColour[] {
   return 'strokes' in node ? readPaints(node.strokes, { property: 'stroke', range: null, words: null }) : []
 }
 
-function toLayer(node: SceneNode): Layer {
+function toLayer(node: SceneNode, nodes: SeenNodes): Layer {
+  nodes.remember(node)
   return {
     id: node.id,
     name: node.name,
-    children: () => (!node.removed && 'children' in node ? node.children.map(toLayer) : []),
+    children: () => (!node.removed && 'children' in node ? node.children.map((child) => toLayer(child, nodes)) : []),
     colours: () => (node.removed ? [] : [...readFills(node), ...readStrokes(node)]),
   }
-}
-
-async function findNode(layerId: string): Promise<SceneNode | null> {
-  const node = await figma.getNodeByIdAsync(layerId)
-  return node && !node.removed && node.type !== 'PAGE' && node.type !== 'DOCUMENT' ? node : null
 }
 
 function findPage(node: SceneNode): PageNode | null {
@@ -129,10 +126,10 @@ async function writePaint(node: SceneNode, { property, paintIndex }: PaintTarget
   } else throw new Error(`This layer has no ${property}`)
 }
 
-async function bindToken(target: PaintTarget, tokenId: string): Promise<BindOutcome> {
+async function bindToken(nodes: SeenNodes, target: PaintTarget, tokenId: string): Promise<BindOutcome> {
   try {
     const [node, variable] = await Promise.all([
-      findNode(target.layerId),
+      nodes.find(target.layerId),
       figma.variables.getVariableByIdAsync(tokenId),
     ])
     if (!node || !variable) return 'refused'
@@ -156,14 +153,19 @@ async function bindToken(target: PaintTarget, tokenId: string): Promise<BindOutc
 
 export function createFigmaHost(): Host {
   figma.skipInvisibleInstanceChildren = true
+  const nodes = createSeenNodes()
 
   return {
     pageName: () => figma.currentPage.name,
-    pageLayers: () => figma.currentPage.children.map(toLayer),
-    selectedLayerIds: () => figma.currentPage.selection.map(({ id }) => id),
+    pageLayers: () => figma.currentPage.children.map((node) => toLayer(node, nodes)),
+    selectedLayerIds: () =>
+      figma.currentPage.selection.map((node) => {
+        nodes.remember(node)
+        return node.id
+      }),
     findLayer: async (layerId) => {
-      const node = await findNode(layerId)
-      return node && toLayer(node)
+      const node = await nodes.find(layerId)
+      return node && toLayer(node, nodes)
     },
     readFileTokens: async () => {
       const [collections, variables] = await Promise.all([
@@ -188,7 +190,7 @@ export function createFigmaHost(): Host {
     resolveHexes: async (layerId, tokenIds) => {
       const [variables, node] = await Promise.all([
         Promise.all(tokenIds.map((tokenId) => figma.variables.getVariableByIdAsync(tokenId))),
-        findNode(layerId),
+        nodes.find(layerId),
       ])
       if (!node) return new Map()
       return new Map(
@@ -198,7 +200,7 @@ export function createFigmaHost(): Host {
         }),
       )
     },
-    bindToken,
+    bindToken: (target, tokenId) => bindToken(nodes, target, tokenId),
     commitUndo: () => {
       figma.commitUndo()
     },
@@ -206,7 +208,7 @@ export function createFigmaHost(): Host {
       figma.triggerUndo()
     },
     showLayer: async (layerId) => {
-      const node = await findNode(layerId)
+      const node = await nodes.find(layerId)
       const page = node && findPage(node)
       if (!page) return
       if (page.id !== figma.currentPage.id) await figma.setCurrentPageAsync(page)
@@ -230,6 +232,7 @@ export function createFigmaHost(): Host {
     },
     onLayersChange: (listener) => {
       const report = ({ nodeChanges }: NodeChangeEvent) => {
+        for (const { node } of nodeChanges) nodes.remember(node)
         listener(nodeChanges.map(({ node }) => node.id)).catch(console.error)
       }
       let page = figma.currentPage
