@@ -30,7 +30,7 @@ Nothing in your file changes until you click **Apply**. The plugin makes no netw
 - **Base tokens:** the colour uses a token that names a colour, such as `green/600`, instead of one that says what it is for, such as `action/primary`.
 - **Raw colours:** the colour uses no token.
 
-A colour that comes from a colour style is listed too, unless the style uses a role token. The plugin names the style. **Apply** replaces it on that layer only, so to fix every layer that uses the style, change the style itself.
+A colour that comes from a colour style is checked the same way, and the plugin names the style. **Apply** replaces the style only on that layer, or on those words. To fix every layer that uses it, change the style itself.
 
 Tokens it can't tell apart are counted as **not classified** and never reported. Open that link, or the collections button at the top, to set a whole collection to **Base** or **Role**.
 

@@ -150,6 +150,12 @@ describe('a colour from a style', () => {
     expect(find('style-note').text()).toBe(text)
   })
 
+  it('keeps a right-to-left name apart from the sentence', async () => {
+    const { find } = await openPanel(results(), detail('a', { style: { name: 'أخضر' } }))
+
+    expect(find('style-note').find('bdi').text()).toBe('أخضر')
+  })
+
   it('shows no note for a colour without one', async () => {
     const { find } = await openPanel(results(), detail('a'))
 

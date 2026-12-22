@@ -147,10 +147,12 @@ async function writePaint(node: SceneNode, { property, paintIndex }: PaintTarget
 function describePaints(node: SceneNode, { property, range }: PaintTarget) {
   if (property === 'text' && isText(node)) {
     const { characters } = node
-    return JSON.stringify([characters, node.getRangeFills(range?.start ?? 0, range?.end ?? characters.length)])
+    const start = range?.start ?? 0
+    const end = range?.end ?? characters.length
+    return JSON.stringify([characters, node.getRangeFills(start, end), node.getRangeFillStyleId(start, end)])
   }
-  const paints = property === 'stroke' ? 'strokes' in node && node.strokes : 'fills' in node && node.fills
-  return JSON.stringify(paints)
+  if (property === 'stroke') return JSON.stringify('strokes' in node && [node.strokes, node.strokeStyleId])
+  return JSON.stringify('fills' in node && [node.fills, node.fillStyleId])
 }
 
 async function bindToken(nodes: SeenNodes, target: PaintTarget, tokenId: string): Promise<BindOutcome> {

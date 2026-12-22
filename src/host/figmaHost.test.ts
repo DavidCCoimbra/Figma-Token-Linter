@@ -55,6 +55,7 @@ function textNode(id: string, segments: { characters: string; fills: unknown[]; 
     getStyledTextSegments: () => placed,
     getRangeAllFontNames: () => [{ family: 'Inter', style: 'Regular' }],
     getRangeFills: (from: number, to: number) => placed.find((segment) => segment.start === from && segment.end === to)?.fills ?? mixed,
+    getRangeFillStyleId: (from: number, to: number) => placed.find((segment) => segment.start === from && segment.end === to)?.fillStyleId ?? '',
     setRangeFills,
     ...properties,
   })
@@ -164,9 +165,10 @@ describe('reading layers', () => {
   it('leaves out the outline Figma draws on a component set, and only that', () => {
     const outline = solid({ color: { r: 151 / 255, g: 71 / 255, b: 1 } })
     const boundOutline = { ...outline, boundVariables: { color: alias('purple') } }
-    const [untouched, restyled, frame] = coloursOf(
+    const [untouched, restyled, styled, frame] = coloursOf(
       node('untouched', { type: 'COMPONENT_SET', fills: [], strokes: [outline] }),
       node('restyled', { type: 'COMPONENT_SET', fills: [outline], strokes: [outline, solid(), boundOutline] }),
+      node('styled', { type: 'COMPONENT_SET', fills: [], strokes: [outline], strokeStyleId: 'S:purple' }),
       node('frame', { type: 'FRAME', fills: [], strokes: [outline] }),
     )
     expect(untouched).toEqual([])
@@ -175,6 +177,7 @@ describe('reading layers', () => {
       { property: 'stroke', paintIndex: 1, hex: '0F7A5F' },
       { property: 'stroke', paintIndex: 2, tokenId: 'purple' },
     ])
+    expect(styled).toMatchObject([{ property: 'stroke', hex: '9747FF', styleId: 'S:purple' }])
     expect(frame).toMatchObject([{ property: 'stroke', hex: '9747FF' }])
   })
 
@@ -395,6 +398,27 @@ describe('binding a token', () => {
     expect(await host.bindToken({ layerId: 'note', property: 'text', paintIndex: 0, range: { start: 8, end: 13 } }, 'role')).toBe('bound')
     expect(setRangeFills.mock.calls).toEqual([[8, 13, [boundTo('role')]]])
     expect(figma.loadFontAsync.mock.invocationCallOrder[0]).toBeLessThan(setRangeFills.mock.invocationCallOrder[0] ?? 0)
+  })
+
+  it('writes nothing when a style arrives while it waits', async () => {
+    const segment = { characters: 'Pay', fills: [solid()], fillStyleId: '' }
+    const { text, setRangeFills } = textNode('note', [segment])
+    text.getRangeFillStyleId = () => segment.fillStyleId
+    const layer = node('a', { fills: [solid()], strokes: [solid()], fillStyleId: '', strokeStyleId: '' })
+    const { figma, host } = openFigma({ pages: [page('page', [text, layer])], variables })
+    figma.loadFontAsync.mockImplementation(async () => { segment.fillStyleId = 'S:brand' })
+    expect(await host.bindToken({ layerId: 'note', property: 'text', ...whole }, 'role')).toBe('changed')
+    expect(setRangeFills).not.toHaveBeenCalled()
+
+    const { getVariableByIdAsync } = figma.variables
+    for (const [property, styleId] of [['fill', 'fillStyleId'], ['stroke', 'strokeStyleId']] as const) {
+      figma.variables.getVariableByIdAsync = async (id) => {
+        layer[styleId] = 'S:brand'
+        return getVariableByIdAsync(id)
+      }
+      expect(await host.bindToken({ layerId: 'a', property, ...whole }, 'role')).toBe('changed')
+    }
+    expect(layer).toMatchObject({ fills: [solid()], strokes: [solid()] })
   })
 
   it('writes nothing when the colour changes while it waits', async () => {

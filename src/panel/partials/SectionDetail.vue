@@ -46,12 +46,9 @@ const notice = computed(() => {
   }
 })
 
-const styleNote = computed(() => {
-  if (!detail?.style) return null
-  const { name } = detail.style
-  const use = name ? `Uses the style ${name}.` : 'Uses a colour style.'
-  if (detail.suggestions.length === 0) return use
-  return `${use} Apply replaces it ${finding.words ? 'for these words' : 'on this layer'}.`
+const applyNote = computed(() => {
+  if (!detail || detail.suggestions.length === 0) return ''
+  return `Apply replaces it ${finding.words ? 'for these words' : 'on this layer'}.`
 })
 
 watch(
@@ -75,7 +72,11 @@ watch(
       </p>
     </header>
     <div class="body" data-testid="suggestions">
-      <p v-if="styleNote" class="style-note" data-testid="style-note" dir="auto">{{ styleNote }}</p>
+      <p v-if="detail?.style" class="style-note" data-testid="style-note">
+        <template v-if="detail.style.name">Uses the style <bdi>{{ detail.style.name }}</bdi>.</template>
+        <template v-else>Uses a colour style.</template>
+        {{ applyNote }}
+      </p>
       <DetailMessage v-if="notice" :title="notice.title" :text="notice.text" />
       <SuggestionList
         v-if="detail && detail.suggestions.length > 0"
