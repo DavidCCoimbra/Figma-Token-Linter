@@ -97,12 +97,7 @@
 <section id="clip">
   <div id="view">
     <div id="world">
-      <img data-from="0" src="frames/dark-0-problem.png" alt="">
-      <img data-from="3.6" src="frames/dark-1-check.png" alt="">
-      <img data-from="5.4" src="frames/dark-2-findings.png" alt="">
-      <img data-from="8" src="frames/dark-3-picked.png" alt="">
-      <img data-from="10.6" src="frames/dark-4-applied.png" alt="">
-      <img data-from="12.4" src="frames/dark-5-fixed.png" alt="">
+      <div id="frames"></div>
       <div id="ring"></div>
       <div id="press"></div>
       <svg id="cursor" viewBox="0 0 26 34"><path d="M2 2v25l6-6 4.5 10.500 5-2.2L13 19h9Z" fill="#111" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"/></svg>
@@ -112,24 +107,32 @@
 </section>
 
 <script>
-  const length = 16.5
   const full = [0, 38, 1691]
-  const camera = [
-    [0, full], [.7, full], [1.7, [700, 420, 991]], [3, [700, 420, 991]], [3.8, full],
-    [5.6, full], [6.4, [531, 84, 1160]], [10.9, [531, 84, 1160]], [11.8, full],
-    [12.6, full], [13.6, [700, 560, 991]], [length, [700, 560, 991]],
-  ]
-  const pointer = [
-    [3.9, [1000, 760]], [5.1, [1290, 460]], [6.2, [1290, 460]], [7.5, [1215, 278]],
-    [8.6, [1215, 278]], [10.1, [1414, 712]], [12, [1414, 712]],
-  ]
-  const presses = [5.2, 7.8, 10.4]
-  const rings = [[1.8, 3.1, [1461, 910, 168, 38]], [13.7, length, [1461, 910, 168, 38]]]
-  const captions = [
-    [0, 'This button uses a base token.'],
-    [3.6, 'Check the whole page.'],
-    [10.6, 'Fixed in a click. Same colour.'],
-  ]
+  const clips = {
+    'fix-a-token': {
+      length: 16.5,
+      frames: [
+        [0, 'dark-0-problem'], [3.6, 'dark-1-check'], [5.4, 'dark-2-findings'],
+        [8, 'dark-3-picked'], [10.6, 'dark-4-applied'], [12.4, 'dark-5-fixed'],
+      ],
+      camera: [
+        [0, full], [.7, full], [1.7, [700, 420, 991]], [3, [700, 420, 991]], [3.8, full],
+        [5.6, full], [6.4, [531, 84, 1160]], [10.9, [531, 84, 1160]], [11.8, full],
+        [12.6, full], [13.6, [700, 560, 991]], [16.5, [700, 560, 991]],
+      ],
+      pointer: [
+        [3.9, [1000, 760]], [5.1, [1290, 460]], [6.2, [1290, 460]], [7.5, [1215, 278]],
+        [8.6, [1215, 278]], [10.1, [1414, 712]], [12, [1414, 712]],
+      ],
+      presses: [5.2, 7.8, 10.4],
+      rings: [[1.8, 3.1, [1461, 910, 168, 38]], [13.7, 16.5, [1461, 910, 168, 38]]],
+      captions: [
+        [0, 'This button uses a base token.'],
+        [3.6, 'Check the whole page.'],
+        [10.6, 'Fixed in a click. Same colour.'],
+      ],
+    },
+  }
   const ease = (x) => (x < .5 ? 4 * x ** 3 : 1 - (-2 * x + 2) ** 3 / 2)
   const at = (track, t) => {
     const next = track.findIndex(([time]) => time > t)
@@ -143,24 +146,31 @@
   const show = (element, opacity) => { element.style.opacity = opacity }
   const find = (id) => document.getElementById(id)
 
-  window.clipLength = length
+  let clip
+  window.clips = Object.fromEntries(Object.entries(clips).map(([name, { length }]) => [name, length]))
+  window.play = async (name) => {
+    clip = clips[name]
+    const images = clip.frames.map(([, file]) => Object.assign(new Image(), { src: `frames/${file}.png`, alt: '' }))
+    find('frames').replaceChildren(...images)
+    await Promise.all(images.map((image) => image.decode()))
+    window.render(0)
+  }
   window.render = (t) => {
-    const [x, y, width] = at(camera, t)
+    const [x, y, width] = at(clip.camera, t)
     find('world').style.transform = `scale(${1600 / width}) translate(${-x}px, ${-y}px)`
-    const images = [...document.querySelectorAll('#world img')]
-    const current = images.findLastIndex((image) => Number(image.dataset.from) <= t)
-    images.forEach((image, i) => show(image, i === current ? 1 : 0))
-    const spot = at(pointer, t)
+    const current = clip.frames.findLastIndex(([from]) => from <= t)
+    ;[...find('frames').children].forEach((image, i) => show(image, i === current ? 1 : 0))
+    const spot = at(clip.pointer, t)
     place(find('cursor'), spot)
-    show(find('cursor'), t >= 3.9 && t < 12 ? 1 : 0)
-    const press = presses.find((time) => t >= time - .05 && t < time + .35)
+    show(find('cursor'), t >= clip.pointer[0][0] && t < clip.pointer.at(-1)[0] ? 1 : 0)
+    const press = clip.presses.find((time) => t >= time - .05 && t < time + .35)
     place(find('press'), spot)
     show(find('press'), press ? 1 - (t - press) / .4 : 0)
-    const ring = rings.find(([from, to]) => t >= from && t < to)
+    const ring = clip.rings.find(([from, to]) => t >= from && t < to)
     if (ring) place(find('ring'), ring[2])
     show(find('ring'), ring ? 1 : 0)
-    find('caption').textContent = captions.findLast(([from]) => from <= t)[1]
+    find('caption').textContent = clip.captions.findLast(([from]) => from <= t)[1]
   }
-  window.render(0)
+  window.play('fix-a-token')
 </script>
 </html>
