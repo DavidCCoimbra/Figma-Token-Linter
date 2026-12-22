@@ -18,8 +18,10 @@ Try it on a copy of your file first.
 
 1. Select one or more layers, or nothing to check the whole page.
 2. Open the plugin and click **Check selection** or **Check page**.
-3. Click a finding. Figma selects the layer, and the plugin suggests tokens with the same colour.
+3. Click a finding. Figma selects the layer, and the plugin suggests role tokens with the same colour. If there are none, it says so.
 4. Choose a suggestion and click **Apply**. Cmd+Z, or Ctrl+Z on Windows, takes it back.
+
+The refresh button at the top right checks the same layers again. To check something else, open the menu at the top left and choose the page or your selection.
 
 Nothing in your file changes until you click **Apply**. The plugin makes no network calls.
 
@@ -33,13 +35,16 @@ Tokens it can't tell apart are counted as **not classified** and never reported.
 ### What it doesn't do yet
 
 - It suggests tokens from the file, and library tokens already used on the layers you check. It doesn't search the rest of a library.
-- It skips gradients, images, hidden layers inside instances, and vectors with a different fill for each region.
+- It skips gradients, images, shadows and other effects, hidden layers inside instances, and vectors with a different fill for each region.
+- It doesn't know about colour styles. A layer that gets its colour from a style can show up under **Raw colours**, and **Apply** may disconnect the style. Leave those findings alone for now.
 
 ## Report a problem
 
-Say what you clicked, what you expected and what happened. If Figma shows "Token linter ran into a problem", copy the whole message.
+Tell the person who sent you the plugin what you clicked, what you expected and what happened. If Figma shows "Token linter ran into a problem", send a screenshot of the message.
 
 ## Development
+
+This part is for working on the code, which is at https://github.com/DavidCCoimbra/Figma-Token-Linter.
 
 You need Node 24 or later, and pnpm.
 
